@@ -55,7 +55,7 @@ class FordosEngine(nodeIdHex: String?, private val networkKey: String, relayEnab
         null
     } catch (e: Exception) { e.message ?: "fout" }
 
-    fun newLink(isCentral: Boolean, maxFragmentSize: Int, transmit: (Int, NSData) -> Unit): LinkHandle =
+    fun createLink(isCentral: Boolean, maxFragmentSize: Int, transmit: (Int, NSData) -> Unit): LinkHandle =
         LinkHandle(PeerLink(node, registry, networkKey.encodeToByteArray(), isCentral, maxFragmentSize, { ch, bytes -> transmit(ch.code, bytes.toNSData()) }))
 
     fun protocolInfo(): NSData = ByteWriter().u8(PeerLink.PROTOCOL_VERSION).bytes(nodeId.bytes).u8(PeerLink.CAPABILITIES).u8(1).toByteArray().toNSData()

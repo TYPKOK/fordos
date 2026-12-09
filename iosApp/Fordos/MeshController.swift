@@ -287,7 +287,7 @@ final class MeshController: NSObject, ObservableObject {
         private func startLink() {
             // NB: .withResponse geeft 512 (lange/prepared writes); Android weigert die. Gebruik ATT-MTU − 3.
             let size = Int32(peripheral.maximumWriteValueLength(for: .withoutResponse))
-            let l = owner.engine.newLink(isCentral: true, maxFragmentSize: size) { [weak self] ch, data in
+            let l = owner.engine.createLink(isCentral: true, maxFragmentSize: size) { [weak self] ch, data in
                 self?.write(ch.int32Value, data as Data)
             }
             link = l
@@ -430,7 +430,7 @@ extension MeshController: CBPeripheralManagerDelegate {
         s.subscribed.insert(code)
         updatePeer(central.identifier, status: "verbonden (peripheral)")
         guard s.subscribed.count == 4, s.link == nil else { return }
-        let l = engine.newLink(isCentral: false, maxFragmentSize: Int32(central.maximumUpdateValueLength)) { [weak self, weak s] ch, data in
+        let l = engine.createLink(isCentral: false, maxFragmentSize: Int32(central.maximumUpdateValueLength)) { [weak self, weak s] ch, data in
             guard let self = self, let s = s else { return }
             s.pending.append((ch.int32Value, data as Data))
             self.flush(s)

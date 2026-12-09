@@ -26,6 +26,34 @@ jobs:
         run: |
           [ -n "$KEY_P8" ] || { echo "::error::Secret ASC_KEY_P8 ontbreekt"; exit 1; }
           printf '%s' "$KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+      - name: Controle API-sleutel (toont geen geheime waarden)
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography 2>/dev/null || python3 -m pip install --quiet pyjwt cryptography
+          python3 - <<'PY'
+          import os, re, time, json, urllib.request, urllib.error, jwt
+          kid, iss, team = os.environ["KEY_ID"].strip(), os.environ["ISSUER_ID"].strip(), os.environ["TEAM_ID"].strip()
+          key = open(os.environ["RUNNER_TEMP"] + "/AuthKey.p8").read()
+          checks = {
+            "APPLE_TEAM_ID is 10 tekens": bool(re.fullmatch(r"[A-Z0-9]{10}", team)),
+            "ASC_KEY_ID is 10 tekens": bool(re.fullmatch(r"[A-Z0-9]{10}", kid)),
+            "ASC_ISSUER_ID heeft UUID-vorm": bool(re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", iss.lower())),
+            "ASC_KEY_P8 bevat BEGIN/END PRIVATE KEY": "BEGIN PRIVATE KEY" in key and "END PRIVATE KEY" in key,
+          }
+          for k, v in checks.items(): print(("OK   " if v else "FOUT ") + k)
+          try:
+              token = jwt.encode({"iss": iss, "iat": int(time.time()), "exp": int(time.time()) + 600, "aud": "appstoreconnect-v1"}, key, algorithm="ES256", headers={"kid": kid})
+          except Exception as e:
+              print("FOUT ASC_KEY_P8 is geen geldige sleutel:", type(e).__name__); raise SystemExit(1)
+          req = urllib.request.Request("https://api.appstoreconnect.apple.com/v1/apps?limit=5", headers={"Authorization": "Bearer " + token})
+          try:
+              data = json.load(urllib.request.urlopen(req))
+              print("OK   Apple accepteert de API-sleutel. Apps:", [a["attributes"]["bundleId"] for a in data.get("data", [])])
+          except urllib.error.HTTPError as e:
+              body = e.read().decode(errors="replace")
+              print(f"FOUT Apple antwoordt HTTP {e.code}:", [ (x.get("code"), x.get("title"), x.get("detail")) for x in json.loads(body).get("errors", []) ] if body.startswith("{") else body[:300])
+              print("::error::API-sleutel geweigerd (HTTP %d). 401 = Key ID / Issuer ID / .p8 horen niet bij elkaar, of het is geen Team Key. 403 = rol of overeenkomst." % e.code)
+              raise SystemExit(1)
+          PY
       - name: XcodeGen
         run: |
           brew install xcodegen

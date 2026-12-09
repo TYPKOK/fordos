@@ -54,3 +54,8 @@ Alleen als je in stap 2 een andere bundle-ID koos: tabblad *Variables* → `BUND
 ## Exportregels (encryptie)
 De app verklaart nu `ITSAppUsesNonExemptEncryption = NO`: versie M1 gebruikt alleen HMAC/SHA-256 voor authenticatie.
 Bij Milestone 3 (end-to-end-versleuteling) wordt deze verklaring opnieuw beoordeeld en aan jou voorgelegd.
+
+## Lessen uit de eerste upload (9-12-2026)
+- Apple accepteert alleen uploads gebouwd met **Xcode 26 of nieuwer** (vanaf april 2027: Xcode 27). De workflow kiest automatisch de nieuwste Xcode op de runner.
+- Het versienummer mag alleen cijfers bevatten (`0.1.0`, niet `0.1.0-m1`).
+- De app moet eerst in App Store Connect bestaan (stap 3); de workflow controleert dat vooraf.

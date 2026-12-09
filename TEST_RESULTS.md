@@ -19,7 +19,7 @@ Bekende beperking aangetoond door test: een bevestiging met een vervalst `source
 
 ## Bouw
 - Android: `./gradlew :androidApp:assembleRelease` — geslaagd; `lintRelease` — 0 fouten, 4 waarschuwingen (versie-updates, onschuldige API-melding).
-- iOS: **compileert** in GitHub Actions (macOS, simulator, zonder ondertekening) sinds 9-12-2026. Nog niet op een iPhone uitgevoerd.
+- iOS: **compileert** in GitHub Actions (simulator) sinds 9-12-2026, en een ondertekende build (Xcode 26, versie 0.1.0) is op 9-12-2026 **geüpload naar TestFlight**. Nog niet op een iPhone getest.
 
 ## Hardwaremetingen (H)
 **Nog geen.** Testgroepen A–I wachten op toestellen (zie DEVELOPMENT_PLAN.md, "Wat ik van je nodig heb").

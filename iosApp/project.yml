@@ -13,7 +13,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: nl.fordos.poc
-        MARKETING_VERSION: 0.1.0-m1
+        MARKETING_VERSION: "0.1.0"  # Apple staat alleen cijfers toe; mijlpaal zit in de build-nummering
         CURRENT_PROJECT_VERSION: 1
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: FORDOS PoC

@@ -2,6 +2,8 @@
 name: ci
 on:
   push:
+    # Documentatie-wijzigingen starten geen build (spaart macOS-minuten).
+    paths-ignore: ["**.md", "docs/**", "testdata/**", "releases/**"]
   workflow_dispatch:
 
 jobs:

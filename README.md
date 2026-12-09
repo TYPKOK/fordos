@@ -15,7 +15,7 @@ Android-toestellen later aanschaffen · LoRa later · Meshtastic GPL geaccepteer
 | Onderzoek & ontwerp (M0) | ✅ eerste versie — zie documenten hieronder |
 | Gedeelde protocolkern (store-and-forward) | ✅ gebouwd, **34/34 geautomatiseerde tests geslaagd** |
 | Android-app (Bluetooth, 6 schermen) | ✅ gebouwd (APK in `releases/`), **nog niet op een toestel getest** |
-| iOS-app | 🟡 broncode klaar; compilatie en TestFlight via GitHub Actions (zie handleiding) |
+| iOS-app | 🟡 compileert in de cloud; TestFlight-build volgt zodra de Apple-secrets staan |
 | End-to-end-versleuteling | ⏳ ontworpen, bouw in M3 |
 | LoRa / AI | ⏳ onderzocht, bouw in M4 / M6 |
 

@@ -1,0 +1,36 @@
+# XcodeGen-projectdefinitie. Op een Mac: `brew install xcodegen && xcodegen generate` in deze map.
+name: Fordis
+options:
+  bundleIdPrefix: nl.fordis
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Fordis:
+    type: application
+    platform: iOS
+    sources: [Fordis]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: nl.fordis.poc
+        MARKETING_VERSION: 0.1.0-m1
+        CURRENT_PROJECT_VERSION: 1
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: FORDIS PoC
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "FORDIS gebruikt Bluetooth om zonder internet testberichten uit te wisselen met andere FORDIS-apparaten in de buurt."
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: ["-framework", "FordisCore"]
+        # Vul je eigen (gratis of betaalde) Apple-team-ID in via Xcode > Signing.
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: Fordis/Info.plist
+      properties:
+        UIBackgroundModes: [bluetooth-central, bluetooth-peripheral]
+        NSBluetoothAlwaysUsageDescription: "FORDIS gebruikt Bluetooth om zonder internet testberichten uit te wisselen met andere FORDIS-apparaten in de buurt."
+        UILaunchScreen: {}
+    preBuildScripts:
+      - name: Kotlin-kern bouwen (FordisCore)
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+        basedOnDependencyAnalysis: false

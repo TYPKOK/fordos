@@ -230,7 +230,9 @@ class MeshNode(
             val toDest = b.destination == peer
             b.expiresAtSec > now &&
                 peer !in sb.handedTo &&
-                (peerKnows == null || !peerKnows.mightContain(sb.id)) &&
+                // Voor de bestemming zelf het Bloom-filter negeren: een vals positief mag een directe
+                // aflevering (of ontvangstbevestiging) nooit tegenhouden. Kost hooguit een DUPLICATE.
+                (toDest || peerKnows == null || !peerKnows.mightContain(sb.id)) &&
                 sb.hopCount + 1 <= b.hopLimit &&
                 (toDest || b.isBroadcast || sb.handedTo.size < config.maxHandoffsPerBundle) &&
                 (toDest || config.relayEnabled || sb.origin != Origin.RELAYED)

@@ -13,6 +13,9 @@ kotlin {
         }
     }
 
+    // Expliciet: anders schakelt de handmatige jvmCommonMain-koppeling de standaardhiërarchie (iosMain) uit.
+    applyDefaultHierarchyTemplate()
+
     sourceSets {
         val commonMain by getting
         val jvmCommonMain by creating { dependsOn(commonMain) }

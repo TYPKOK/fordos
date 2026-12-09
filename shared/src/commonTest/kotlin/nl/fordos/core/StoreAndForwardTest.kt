@@ -130,6 +130,17 @@ class StoreAndForwardTest {
         assertTrue(r.fragments > 100)
     }
 
+    @Test fun directDeliveryNeverBlockedByBloomFalsePositives() {
+        // 200 herhalingen met telkens nieuwe willekeurige seeds: directe berichten moeten altijd aankomen.
+        repeat(200) {
+            val a = dev("A"); val b = dev("B")
+            repeat(10) { a.send(b, "a$it"); b.send(a, "b$it") }
+            encounter(a, b)
+            assertEquals(10, b.inboxTexts().size)
+            assertEquals(10, a.node.counters().delivered)
+        }
+    }
+
     @Test fun manyMessagesBothDirections() {
         val a = dev("A"); val b = dev("B")
         repeat(30) { a.send(b, "a$it"); b.send(a, "b$it") }

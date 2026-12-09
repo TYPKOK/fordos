@@ -52,6 +52,7 @@ class BleTransport(private val context: Context, private val rt: FordisRuntime) 
     fun stop() = rt.post {
         if (!running) return@post
         running = false
+        rt.handler.removeCallbacks(restartScan)
         runCatching { scanner?.stopScan(scanCallback) }
         runCatching { advertiser?.stopAdvertising(advertiseCallback) }
         centrals.values.toList().forEach { it.close("stop") }
@@ -228,6 +229,17 @@ class BleTransport(private val context: Context, private val rt: FordisRuntime) 
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
         scanner?.startScan(filters, settings, scanCallback)
         rt.log.event("scan_started")
+        // Android zet scans die langer dan 30 minuten lopen terug naar 'opportunistisch': elke 25 min herstarten.
+        // (Max. 5 scanstarts per 30 s per app; dit blijft daar ruim onder.)
+        rt.handler.removeCallbacks(restartScan)
+        rt.handler.postDelayed(restartScan, 25 * 60_000L)
+    }
+
+    private val restartScan = Runnable {
+        if (!running) return@Runnable
+        runCatching { scanner?.stopScan(scanCallback) }
+        rt.log.event("scan_restart")
+        startScan()
     }
 
     private fun onDiscovered(result: ScanResult) {

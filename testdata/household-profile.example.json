@@ -1,0 +1,13 @@
+{
+  "let_op": "Fictief voorbeeldprofiel voor Milestone 6.",
+  "volwassenen": 2,
+  "kinderen": 2,
+  "drinkwater_liter": 36,
+  "voedselvoorraad_dagen": 4,
+  "powerstations": [{"naam": "Powerstation-1", "capaciteit_wh": 512}],
+  "zonnepanelen_wp": 200,
+  "verwarming": ["houtkachel"],
+  "noodradio": true,
+  "communicatiemiddelen": ["smartphone", "smartphone", "LoRa-apparaat"],
+  "noodplan": "Verzamelen bij Testplein; contactpersoon Testpersoon B."
+}

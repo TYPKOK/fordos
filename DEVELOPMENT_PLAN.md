@@ -1,0 +1,34 @@
+# FORDIS PoC — Ontwikkelplanning
+
+Werkwijze: per milestone een werkende, controleerbare versie. Elke milestone eindigt met: geslaagde geautomatiseerde tests,
+bijgewerkte documenten, en een korte lijst "wat nu op echte toestellen getest moet worden".
+
+| Milestone | Inhoud | Status | Afhankelijk van jou |
+|---|---|---|---|
+| **M0 Onderzoek** | haalbaarheid, architectuur, ADR's, hardware, licenties, risico's, testplan | ✅ eerste versie | review + antwoorden op vragen |
+| **M1 Directe Bluetooth** | kern + Android-app + iOS-code; directe uitwisseling; cross-platform | 🟡 software klaar; hardware-test open | Android-toestellen; Mac voor iOS |
+| **M2 Mesh & store-and-forward** | SQLite-opslag, automatische overdracht op achtergrond, start bij opstarten (Android), testvectoren JSON, meetscenario's B/C/D in de app | ⏳ kern al grotendeels klaar | ≥ 4 toestellen voor tests |
+| **M3 Beveiliging** | identiteit, QR-contactverificatie, HPKE + Ed25519, onvervalsbare bevestigingen, versleutelde opslag | ⏳ ontwerp klaar | — |
+| **M4 LoRa** | Meshtastic BLE-koppeling, status, testbericht, LoRa Lab | ⏳ | **toestemming hardware-aankoop (± €160–205)** |
+| **M5 Hybride** | compact LoRa-profiel, transportkeuze, zendtijdbudget | ⏳ | LoRa-hardware |
+| **M6 Offline AI** (parallel) | runtime + model, huishoudprofiel, kennisbank, metingen | ⏳ | rekenregels/bronnen goedkeuren |
+| **M7 Geïntegreerde testapp** | alles samen, testscenario's, export, vergelijken | ⏳ | — |
+| **M8 Haalbaarheidsrapport** | classificatie per functie op basis van metingen | ⏳ | uitgevoerde praktijktests |
+
+## Volgorde en schatting (ontwikkelsessies, indicatief)
+1. M1-afronding: 1 sessie na jouw eerste testronde (fixes op basis van echte toestellen).
+2. M2: 2 sessies. 3. M3: 2–3 sessies. 4. M6 parallel: 2–3 sessies. 5. M4: 2 sessies na binnenkomst hardware. 6. M5: 1–2. 7. M7/M8: 2.
+
+## Ga/geen-ga-momenten
+- Na Testgroep A+D (M1/M2): werkt iOS-achtergrond voldoende? Zo niet → FORDIS-concept bijstellen naar "bewust actief relais" en dit expliciet rapporteren.
+- Vóór M4: licentiebesluit Meshtastic (GPL-3.0) en hardware-aankoop.
+
+## Agentrollen (opdracht §22)
+In deze sessie zijn alle rollen **achtereenvolgens door één agent** uitgevoerd (architect, Android, iOS, Bluetooth, security-ontwerp, QA, documentatie).
+Er is dus **geen onafhankelijke** Security- of QA-beoordeling gedaan. Aanbeveling: vóór M3-afronding een aparte review-sessie (Security Agent + QA Agent)
+met alleen leesrechten, die de code en dit model toetst zonder de ontwikkelkeuzes te kennen. Eén centrale backlog: dit bestand; architectuurregister: `docs/adr/`;
+testregister: TEST_RESULTS.md.
+
+## Afwijkingen van de opdracht
+- Code staat in de map `fordis/` van de bestaande repository `vastgoedbeheer` (daar werd deze sessie gestart); zie ADR-0008.
+- De werkafspraken in `CLAUDE.md` van die repository horen bij het vastgoedproject; voor FORDIS gelden de afspraken uit de FORDIS-opdracht.

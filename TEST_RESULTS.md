@@ -1,0 +1,23 @@
+# FORDIS PoC — Testresultaten
+
+## Geautomatiseerde softwaretests (S / Sim)
+Uitgevoerd op 9 december 2026 in de ontwikkelomgeving (Linux, JDK 21) met `./gradlew :shared:jvmTest`.
+**Resultaat: 34 van 34 tests geslaagd.** Dit zijn software- en simulatietests, **geen** metingen op telefoons.
+
+| Testklasse | Tests | Label | Wat aangetoond is |
+|---|---|---|---|
+| CodecTest | 5 | S | bundel- en frameformaat, ID-stabiliteit, SHA-256-testvector, afkappen gedetecteerd |
+| FragmentationTest | 6 | S | fragmentatie, volgorde, duplicaten, limieten, time-out |
+| BloomFilterTest | 1 | S | geen valse negatieven; < 3% valse positieven; 500 ID's < 700 bytes |
+| StoreAndForwardTest | 12 | Sim | directe aflevering + bevestiging; relais ≠ afgeleverd; A→B→C→D met terugreizende bevestiging; geen dubbele aflevering; verlopen; hoplimiet; begrensde verspreiding; opslaglimiet; relais uit; herstart; MTU 20; 30+30 berichten |
+| SecurityTest | 9 | Sim | verkeerde netwerksleutel; replay handshake; gemanipuleerde bundel; verloren fragment + herstel; replay bundel; te lange TTL / toekomsttijd; spam-limiet; valse bevestiging van niet-bestemming; arbitrage dubbele sessies |
+| DiagnosticsTest | 1 | S | CSV/JSON-export |
+
+Bekende beperking aangetoond door test: een bevestiging met een vervalst `source`-veld wordt in M1 nog geaccepteerd (oplossing in M3).
+
+## Bouw
+- Android: `./gradlew :androidApp:assembleRelease` — geslaagd; `lintRelease` — 0 fouten, 4 waarschuwingen (versie-updates, onschuldige API-melding).
+- iOS: **niet gebouwd** (Mac nodig).
+
+## Hardwaremetingen (H)
+**Nog geen.** Testgroepen A–I wachten op toestellen (zie DEVELOPMENT_PLAN.md, "Wat ik van je nodig heb").

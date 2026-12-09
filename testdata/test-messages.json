@@ -1,0 +1,9 @@
+{
+  "let_op": "Alleen fictieve inhoud. Geen echte namen, adressen of situaties.",
+  "berichten": [
+    {"prioriteit": "HIGH", "tekst": "TEST: Huishouden Testgezin A is in orde. Water en voedsel voor 3 dagen."},
+    {"prioriteit": "NORMAL", "tekst": "TEST: Kom om 14:00 bij verzamelpunt Testplein."},
+    {"prioriteit": "NORMAL", "tekst": "TEST: Powerstation 60% geladen, zonnepaneel werkt."},
+    {"prioriteit": "LOW", "tekst": "TEST: Dit is een langer testbericht om fragmentatie te controleren. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat."}
+  ]
+}

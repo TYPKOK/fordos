@@ -98,7 +98,10 @@ private fun Dashboard(s: UiState, rt: FordisRuntime, requestPermissions: () -> U
             Switch(checked = s.relayEnabled, onCheckedChange = { rt.setRelayEnabled(it) })
         }
         Spacer(Modifier.height(8.dp))
-        if (!s.meshRunning) Button(onClick = { requestPermissions(); MeshService.start(ctx) }, Modifier.fillMaxWidth()) { Text("Start Mesh Test Mode") }
+        if (!s.meshRunning) Button(onClick = {
+            if (MainActivity.hasBluetoothPermissions(ctx)) MeshService.start(ctx) else requestPermissions()
+        }, Modifier.fillMaxWidth()) { Text("Start Mesh Test Mode") }
+        if (!MainActivity.hasBluetoothPermissions(ctx)) Text("Geef eerst Bluetooth-toestemming (knop vraagt erom).", style = MaterialTheme.typography.bodySmall)
         else OutlinedButton(onClick = { MeshService.stop(ctx) }, Modifier.fillMaxWidth()) { Text("Stop Mesh Test Mode") }
     }
 }

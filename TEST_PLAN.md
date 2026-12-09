@@ -95,6 +95,16 @@ Vul per cel: ✅ (≥ 95%), ⚠️ (deels; % en vertraging), ❌, of — (niet g
 | **iOS voorgrond** | | | (✅) | (⚠️ overflow-advertentie) |
 | **iOS achtergrond** | | | | (❓ grootste onzekerheid) |
 
-## 5. Benodigde testopstelling
+## 5. Eerste testronde: alleen 3 iPhones
+| Test | Mogelijk met 3 iPhones? |
+|---|---|
+| A: iOS→iOS, 30× per richting | ✅ |
+| B: multi-hop A→B→C (A en C buiten elkaars bereik) | ✅ (bijv. A en C in verschillende verdiepingen/huizen, B loopt) |
+| C: store-and-forward A→B→C met wachttijd en herstart van B | ✅ |
+| D: iOS-achtergrondmatrix, iPhone↔iPhone (de grootste onzekerheid) | ✅ |
+| E: lopen/fietsen langs (iOS↔iOS) | ✅ |
+| Alles met Android, LoRa | ❌ later |
+
+## 6. Benodigde testopstelling
 Minimaal 2 iPhones + 2 Android-toestellen (van verschillende merken) voor groep A/D; 4 toestellen voor groep C (A→B→C→D).
 Zie HARDWARE_REQUIREMENTS.md.

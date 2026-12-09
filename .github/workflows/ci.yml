@@ -1,0 +1,48 @@
+# Bij elke push: kerntests, Android-APK en een iOS-compilatie (zonder ondertekening).
+name: ci
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  core-and-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Tests kern + Android-APK
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          ./gradlew --no-daemon :shared:jvmTest :androidApp:assembleRelease
+      - name: Testrapport bij fouten
+        if: failure()
+        run: |
+          for f in shared/build/test-results/jvmTest/*.xml; do grep -o 'testcase name="[^"]*"[^>]*>\s*<failure message="[^"]*' "$f" | head -20 | while IFS= read -r l; do echo "::error::${l:0:800}"; done; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fordis-android-apk
+          path: androidApp/build/outputs/apk/release/*.apk
+
+  ios-compile:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: XcodeGen
+        run: |
+          brew install xcodegen
+          cd iosApp && xcodegen generate
+      - name: Compileren voor simulator (zonder ondertekening)
+        run: |
+          set -o pipefail
+          cd iosApp
+          xcodebuild -project Fordis.xcodeproj -scheme Fordis -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log || {
+              grep -E "error:|^e: " build.log | sort -u | head -40 | while IFS= read -r l; do echo "::error::${l:0:900}"; done
+              exit 1
+            }

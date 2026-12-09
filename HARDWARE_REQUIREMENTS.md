@@ -12,12 +12,20 @@
 
 Als er te weinig Android-toestellen zijn: tweedehands Pixel 6a / Samsung A-serie, indicatief **€80–150 per stuk**.
 
+### Aankoopadvies Android (nog niet gekocht)
+Twee toestellen van **verschillende merken**, Android 13 of nieuwer, Bluetooth 5:
+- 1× **Samsung Galaxy A-serie** (nieuw, indicatief €150–220) — veelgebruikt merk met streng accubeheer; belangrijk om te testen.
+- 1× **Google Pixel** (refurbished, bijv. Pixel 7a/8a, indicatief €150–250) — referentiegedrag van Android zonder fabrikantaanpassingen.
+
+Let op het budget: twee toestellen (± €300–470) plus LoRa (± €160–205) kan boven de €500 uitkomen. Alternatief: één nieuw Android-toestel nu,
+een tweede (of goedkoop tweedehands) later. Prijzen niet live gecontroleerd.
+
 ## 2. Ontwikkelomgeving
 | Item | Nodig voor | Kosten |
 |---|---|---|
-| Mac met Xcode (eigen of geleend) | iOS-app bouwen en installeren | €0 als beschikbaar; anders **beslispunt** |
+| ~~Mac met Xcode~~ | vervangen door cloudbouw (GitHub Actions macOS) + TestFlight | €0 binnen gratis Actions-minuten |
 | Apple ID (gratis) | installeren op eigen iPhones; app verloopt na 7 dagen | €0 |
-| Apple Developer Program | TestFlight, meer testers, geen 7-dagenlimiet | **€99/jaar — alleen na toestemming** |
+| Apple Developer Program | TestFlight, meer testers, geen 7-dagenlimiet | **aanwezig** (account opdrachtgever) |
 | Android | APK direct installeren ("onbekende bronnen") | €0 |
 
 ## 3. LoRa-hardware (Milestone 4) — voorstel

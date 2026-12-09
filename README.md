@@ -3,13 +3,19 @@
 Technische testapplicatie (iOS + Android) om de haalbaarheid te onderzoeken van offline communicatie
 (Bluetooth, store-and-forward, LoRa) en lokale AI. **Geen eindproduct. Alleen fictieve testgegevens.**
 
+> Verhuisd vanuit `vastgoedbeheer/fordis` (9-12-2026), met volledige geschiedenis.
+
+## Besluiten opdrachtgever (9-12-2026)
+Eerst testen met **3 iPhones** · iOS via **cloudbouw + TestFlight** (geen Mac nodig, [handleiding](docs/IOS_CLOUD_BUILD.md)) ·
+Android-toestellen later aanschaffen · LoRa later · Meshtastic GPL geaccepteerd voor de PoC · AI-rekenregels later. Zie DEVELOPMENT_PLAN.md.
+
 ## Status (9 december 2026, versie 0.1.0-m1)
 | Onderdeel | Status |
 |---|---|
 | Onderzoek & ontwerp (M0) | ✅ eerste versie — zie documenten hieronder |
 | Gedeelde protocolkern (store-and-forward) | ✅ gebouwd, **34/34 geautomatiseerde tests geslaagd** |
 | Android-app (Bluetooth, 6 schermen) | ✅ gebouwd (APK in `releases/`), **nog niet op een toestel getest** |
-| iOS-app | 🟡 broncode klaar, **niet gecompileerd** (Mac nodig) |
+| iOS-app | 🟡 broncode klaar; compilatie en TestFlight via GitHub Actions (zie handleiding) |
 | End-to-end-versleuteling | ⏳ ontworpen, bouw in M3 |
 | LoRa / AI | ⏳ onderzocht, bouw in M4 / M6 |
 
@@ -55,7 +61,9 @@ cd fordis
 ./gradlew :shared:jvmTest                 # geautomatiseerde tests (elke computer met JDK 17+)
 ./gradlew :androidApp:assembleRelease     # Android-APK (Android SDK nodig: sdk.dir in local.properties)
 ```
-iOS: zie [iosApp/README.md](iosApp/README.md).
+iOS: zie [docs/IOS_CLOUD_BUILD.md](docs/IOS_CLOUD_BUILD.md) (zonder Mac) of [iosApp/README.md](iosApp/README.md).
+
+CI: `.github/workflows/ci.yml` (tests, APK als artefact, iOS-compilatie) en `testflight.yml` (handmatig: bouwen, ondertekenen, TestFlight).
 
 ## Hardwareconfiguratie
 - Telefoons: Bluetooth aan; internet mag aan of uit (de app gebruikt het niet).

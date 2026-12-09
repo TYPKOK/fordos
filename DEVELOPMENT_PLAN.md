@@ -29,6 +29,21 @@ Er is dus **geen onafhankelijke** Security- of QA-beoordeling gedaan. Aanbevelin
 met alleen leesrechten, die de code en dit model toetst zonder de ontwikkelkeuzes te kennen. Eén centrale backlog: dit bestand; architectuurregister: `docs/adr/`;
 testregister: TEST_RESULTS.md.
 
+## Besluitenlog
+| Datum | Besluit | Gevolg |
+|---|---|---|
+| 9-12-2026 | Testen begint met **3 iPhones**; er zijn nog geen Android-toestellen | Eerst iOS↔iOS: directe overdracht, A→B→C, achtergrondmatrix iOS (grootste risico). Android-tests na aankoop. |
+| 9-12-2026 | **Geen Mac**; wel Apple Developer-account | iOS wordt in de cloud gebouwd (GitHub Actions, macOS) en via **TestFlight** geïnstalleerd — zie docs/IOS_CLOUD_BUILD.md |
+| 9-12-2026 | LoRa-hardware: akkoord in principe, **nog niet kopen** | M4 schuift achter M2/M3; geen aankoop zonder nieuw akkoord |
+| 9-12-2026 | Meshtastic GPL-3.0: **geaccepteerd voor de PoC**; later uitzoeken wat dit commercieel betekent | ADR-0006 blijft open voor productfase |
+| 9-12-2026 | Rekenregels AI (water e.d.): **later** | M6-berekeningen blijven configureerbaar zonder ingevulde waarden |
+| 9-12-2026 | FORDIS naar **eigen privérepository** `fordis-poc` | ADR-0008 bijgewerkt |
+
+## Nieuwe volgorde (na besluiten)
+1. iOS cloudbouw werkend + TestFlight → **eerste iPhone-test** (Testgroep A iOS↔iOS, C met 3 toestellen, D iOS-matrix).
+2. M2 en M3 (opslag, achtergrond, versleuteling) — kan zonder extra hardware.
+3. Android-toestellen aanschaffen → Testgroep A/D cross-platform.
+4. M6 AI parallel. 5. LoRa (M4/M5) na akkoord aankoop.
+
 ## Afwijkingen van de opdracht
-- Code staat in de map `fordis/` van de bestaande repository `vastgoedbeheer` (daar werd deze sessie gestart); zie ADR-0008.
-- De werkafspraken in `CLAUDE.md` van die repository horen bij het vastgoedproject; voor FORDIS gelden de afspraken uit de FORDIS-opdracht.
+- Het project is gestart in de map `fordis/` van de repository `vastgoedbeheer` en daarna met volledige geschiedenis verhuisd naar `fordis-poc` (ADR-0008).

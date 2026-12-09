@@ -30,6 +30,9 @@ Gecontroleerd op 9 december 2026 via de genoemde bronnen. **Geen juridisch advie
 | Llama 3.2 (1B/3B) | Llama 3.2 Community License | ja, met voorwaarden (o.a. naamsvermelding, AUP) | alleen ter vergelijking |
 | Phi-4-mini | MIT (te verifiëren) | ja | ter vergelijking |
 
+## Besluiten
+- 9-12-2026: GPL-3.0 van Meshtastic **geaccepteerd voor de PoC**. Commerciële gevolgen worden vóór een productfase uitgezocht.
+
 ## Regels
 - Nieuwe afhankelijkheid → eerst in dit register, met licentie en bron.
 - Geen GPL-code in de gedeelde kern of iOS/Android-apps zonder besluit van de opdrachtgever (zie vraag in README).

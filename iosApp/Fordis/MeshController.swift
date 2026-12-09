@@ -285,7 +285,8 @@ final class MeshController: NSObject, ObservableObject {
         }
 
         private func startLink() {
-            let size = Int32(peripheral.maximumWriteValueLength(for: .withResponse))
+            // NB: .withResponse geeft 512 (lange/prepared writes); Android weigert die. Gebruik ATT-MTU − 3.
+            let size = Int32(peripheral.maximumWriteValueLength(for: .withoutResponse))
             let l = owner.engine.newLink(isCentral: true, maxFragmentSize: size) { [weak self] ch, data in
                 self?.write(ch.int32Value, data as Data)
             }

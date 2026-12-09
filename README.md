@@ -1,4 +1,4 @@
-# FORDIS — Technical Proof of Concept v0.1
+# FORDOS — Technical Proof of Concept v0.1
 
 Technische testapplicatie (iOS + Android) om de haalbaarheid te onderzoeken van offline communicatie
 (Bluetooth, store-and-forward, LoRa) en lokale AI. **Geen eindproduct. Alleen fictieve testgegevens.**
@@ -35,7 +35,7 @@ Android-toestellen later aanschaffen · LoRa later · Meshtastic GPL geaccepteer
 
 ## Projectstructuur
 ```
-fordis/
+fordos/
 ├── shared/        Kotlin Multiplatform-kern: protocol, store-and-forward, diagnostiek (+ tests)
 ├── androidApp/    Android-app (Kotlin, Jetpack Compose, BLE central + peripheral)
 ├── iosApp/        iOS-app (Swift, SwiftUI, Core Bluetooth) + XcodeGen-project
@@ -45,10 +45,10 @@ fordis/
 ```
 
 ## Android-testversie installeren (geen ontwikkeltools nodig)
-1. Download `releases/fordis-poc-0.1.0-m1.apk` op de Android-telefoon (via GitHub, bestand openen → "Download").
+1. Download `releases/fordos-poc-0.1.0-m1.apk` op de Android-telefoon (via GitHub, bestand openen → "Download").
 2. Open het bestand; sta "installeren uit onbekende bron" toe voor je browser/bestandsbeheer.
-3. Open **FORDIS PoC**, geef Bluetooth- en meldingstoestemming.
-4. Dashboard → **Start Mesh Test Mode** (op beide telefoons). Zet bij Android-instellingen → Apps → FORDIS → Batterij op **Onbeperkt**.
+3. Open **FORDOS PoC**, geef Bluetooth- en meldingstoestemming.
+4. Dashboard → **Start Mesh Test Mode** (op beide telefoons). Zet bij Android-instellingen → Apps → FORDOS → Batterij op **Onbeperkt**.
 5. Mesh-tab: de andere telefoon verschijnt met zijn apparaat-ID. Berichten-tab: kies het ID, typ een fictief bericht.
 6. Verwacht: bij de afzender "Overgedragen…" en kort daarna "Ontvangen door eindontvanger".
 7. Diagnose-tab → **CSV/JSON** om het logboek te bewaren en te delen.
@@ -57,7 +57,7 @@ De APK is ondertekend met een ontwikkelsleutel (testversie). Controlegetal: `rel
 
 ## Zelf bouwen
 ```bash
-cd fordis
+cd fordos
 ./gradlew :shared:jvmTest                 # geautomatiseerde tests (elke computer met JDK 17+)
 ./gradlew :androidApp:assembleRelease     # Android-APK (Android SDK nodig: sdk.dir in local.properties)
 ```

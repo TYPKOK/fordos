@@ -1,4 +1,4 @@
-# FORDIS PoC — Benodigde hardware en indicatieve kosten
+# FORDOS PoC — Benodigde hardware en indicatieve kosten
 
 > Prijzen zijn **indicatief** (geschat, december 2026, incl. btw, excl. verzending) en niet live gecontroleerd.
 > **Er wordt niets gekocht zonder jouw toestemming.** Budget PoC: max. €500 excl. bestaande telefoons.

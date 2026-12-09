@@ -1,4 +1,4 @@
-# FORDIS PoC — Technische haalbaarheidsanalyse (v0.1, 9 december 2026)
+# FORDOS PoC — Technische haalbaarheidsanalyse (v0.1, 9 december 2026)
 
 > **Status van dit rapport:** voorlopige beoordeling op basis van documentatie, broncode-onderzoek en
 > geautomatiseerde softwaretests. **Er zijn nog géén metingen op echte telefoons of LoRa-hardware gedaan.**
@@ -52,7 +52,7 @@ Efficiënte inventarisvergelijking: **Bloom-filter** (±1,2 byte per bekend beri
 ### D. LoRa
 - Meshtastic-apparaten zijn kant-en-klaar, goedkoop en hebben een **gedocumenteerde** telefoon-API via Bluetooth
   (service `6ba1b218-…`, ToRadio/FromRadio/FromNum) [D: meshtastic.org/docs/development/device/client-api].
-- FORDIS-berichten gaan als binaire payload op een privé-poort (PRIVATE_APP) en worden door FORDIS zelf end-to-end versleuteld,
+- FORDOS-berichten gaan als binaire payload op een privé-poort (PRIVATE_APP) en worden door FORDOS zelf end-to-end versleuteld,
   bóven op de Meshtastic-kanaalversleuteling.
 - **Beperkingen** [D]: max. ±233 bytes per LoRa-pakket (te verifiëren in `mesh.proto`); EU868 sub-band 869,4–869,65 MHz:
   max. 500 mW ERP en **10% zendtijd**; Meshtastic Store & Forward werkt alleen op ESP32-apparaten met PSRAM, als *router*, en
@@ -73,7 +73,7 @@ Voor LoRa komt een compact profiel (kleinere koppen, geen Bloom-filter over de r
 | Situatie | Android (met voorgronddienst "Mesh Test Mode") | iOS |
 |---|---|---|
 | App open | ✅ volledig | ✅ volledig |
-| Achtergrond / vergrendeld | ✅ blijft werken (zichtbare melding verplicht); fabrikant-accubeheer kan ingrijpen | ⚠️ werkt, maar trager scannen; advertentie alleen vindbaar voor **iPhones** die actief naar FORDIS zoeken |
+| Achtergrond / vergrendeld | ✅ blijft werken (zichtbare melding verplicht); fabrikant-accubeheer kan ingrijpen | ⚠️ werkt, maar trager scannen; advertentie alleen vindbaar voor **iPhones** die actief naar FORDOS zoeken |
 | 5 / 30 min / uren achtergrond | ✅ verwacht, mits accu-optimalisatie uit; per merk testen | ⚠️ systeem kan app beëindigen; *state restoration* kan hem voor Bluetooth-gebeurtenissen opnieuw starten |
 | Energiebesparingsmodus | ⚠️ scans worden beperkt | ⚠️ onbekend, testen |
 | Door systeem beëindigd | ✅ dienst wordt herstart (START_STICKY) | ⚠️ herstart via state restoration (niet gegarandeerd) |
@@ -94,7 +94,7 @@ de belangrijkste meetvraag van Testgroep D.
 | 4 | LoRa-capaciteit: 10% zendtijd en ±233 bytes per pakket versus versleutelingsoverhead (±100+ bytes) | Middel | Compact profiel; zendtijdbudget meten |
 | 5 | GPL-3.0 van Meshtastic voor latere commerciële toepassing | Middel (juridisch) | Beslissing opdrachtgever; alternatief MeshCore (MIT, te verifiëren) of eigen implementatie op basis van documentatie (juridisch advies) |
 | 6 | Nederlandse taalkwaliteit en warmte/accu van lokale modellen | Middel | Testgroep H met vaste NL-vragenset |
-| 7 | Metadata-privacy: vaste service-UUID maakt FORDIS-gebruikers herkenbaar in de buurt | Middel | Bewust geaccepteerd voor PoC; zie THREAT_MODEL.md |
+| 7 | Metadata-privacy: vaste service-UUID maakt FORDOS-gebruikers herkenbaar in de buurt | Middel | Bewust geaccepteerd voor PoC; zie THREAT_MODEL.md |
 | 8 | Cryptografie-keuze zonder onafhankelijke review | Middel | Gestandaardiseerde bouwstenen (HPKE, Ed25519); review vóór productie |
 
 ## 5. Wat al werkt (aantoonbaar) en wat niet

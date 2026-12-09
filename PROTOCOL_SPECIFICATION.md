@@ -1,6 +1,6 @@
-# FORDIS-protocol v1 — Specificatie
+# FORDOS-protocol v1 — Specificatie
 
-Status: **v1 geïmplementeerd** in `shared/src/commonMain/kotlin/nl/fordis/core/`. Alle getallen big-endian.
+Status: **v1 geïmplementeerd** in `shared/src/commonMain/kotlin/nl/fordos/core/`. Alle getallen big-endian.
 Wijzigingen aan dit document en aan de code gaan samen; de tests in `shared/src/commonTest` zijn normatief.
 
 ## 1. Lagen
@@ -57,7 +57,7 @@ DATA, ACK, INVENTORY, HANDSHAKE; het laatste abonnement is voor de peripheral he
 | Type | Naam | Inhoud |
 |---|---|---|
 | 0x01 | HELLO | version u8, NodeId 8 B, nonce 16 B, capabilities u8 |
-| 0x02 | AUTH | mac 16 B = HMAC-SHA256(netwerksleutel, "FORDIS-AUTH-v1" ‖ eigenId ‖ peerId ‖ eigenNonce ‖ peerNonce)[0..16] |
+| 0x02 | AUTH | mac 16 B = HMAC-SHA256(netwerksleutel, "FORDOS-AUTH-v1" ‖ eigenId ‖ peerId ‖ eigenNonce ‖ peerNonce)[0..16] |
 | 0x03 | INVENTORY | Bloom: m u16, k u8, seed u32, bits ⌈m/8⌉ |
 | 0x04 | BUNDLE | hopCount u8, MessageId 16 B, bundel |
 | 0x05 | BUNDLE_ACK | MessageId 16 B, resultaat u8 (§6) |
@@ -99,11 +99,11 @@ een relais verwijdert zijn kopie zodra de bijbehorende RECEIPT passeert. Alle li
 `version` in bundel en HELLO. Ongelijke HELLO-versie → CLOSE(VERSION_MISMATCH). Nieuwe velden alleen via een nieuwe versie.
 
 ## 8. LoRa-profiel (ontwerp, Milestone 4–5)
-- Transport: Meshtastic `ToRadio`/`FromRadio` over de Meshtastic-BLE-service; FORDIS-data als `Data.payload` op poort PRIVATE_APP (256), te verifiëren tegen `portnums.proto`.
+- Transport: Meshtastic `ToRadio`/`FromRadio` over de Meshtastic-BLE-service; FORDOS-data als `Data.payload` op poort PRIVATE_APP (256), te verifiëren tegen `portnums.proto`.
 - Geen sessie/inventaris over de radio (te duur): alleen BUNDLE-fragmenten als broadcast of naar een LoRa-node, met eigen 4-byte fragmentkop.
 - Compacte bundelkop (v2-kandidaat): 4-byte bestemmings-hash, 16-bit relatieve tijden; doel ≤ 200 bytes per versleuteld kort bericht.
 - Zendtijdbudget per apparaat afgedwongen in software (≤ 10% per uur, standaard veel lager), alleen HIGH/NORMAL over LoRa.
 
 ## 9. Testvectoren
-`shared/src/commonTest/kotlin/nl/fordis/core/CodecTest.kt` (rondreizen, SHA-256-vector). Een JSON-bestand met vaste vectoren voor
+`shared/src/commonTest/kotlin/nl/fordos/core/CodecTest.kt` (rondreizen, SHA-256-vector). Een JSON-bestand met vaste vectoren voor
 externe implementaties volgt in M2 (`testdata/vectors.json`).

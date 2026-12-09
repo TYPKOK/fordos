@@ -1,4 +1,4 @@
-# FORDIS PoC — Beveiligingsmodel
+# FORDOS PoC — Beveiligingsmodel
 
 > **Niet productiegeschikt.** Geen onafhankelijke beveiligingsreview uitgevoerd. Alleen fictieve gegevens gebruiken.
 > Status: §2 (netwerkdeelname) en de integriteits-/limietcontroles zijn **gebouwd**; end-to-end-versleuteling (§3–§6) is **ontwerp voor Milestone 3**.

@@ -1,4 +1,4 @@
-# FORDIS iOS-testapp
+# FORDOS iOS-testapp
 
 > **Status:** broncode geschreven maar **nog niet gecompileerd**; dat gebeurt nu in de cloud (zie hieronder).
 > De gedeelde kern (Kotlin) is wél gebouwd en getest; de iOS-specifieke code (Swift en `shared/src/iosMain`) niet.
@@ -15,11 +15,11 @@ Bij elke push controleert de workflow `ci` bovendien of de iOS-code compileert.
 
 ## Bouwen
 ```bash
-cd fordis/iosApp
-xcodegen generate          # maakt Fordis.xcodeproj
-open Fordis.xcodeproj      # kies je team onder Signing & Capabilities, sluit iPhone aan, Run
+cd fordos/iosApp
+xcodegen generate          # maakt Fordos.xcodeproj
+open Fordos.xcodeproj      # kies je team onder Signing & Capabilities, sluit iPhone aan, Run
 ```
-De pre-build-stap draait `./gradlew :shared:embedAndSignAppleFrameworkForXcode` en bouwt zo de Kotlin-kern (`FordisCore`).
+De pre-build-stap draait `./gradlew :shared:embedAndSignAppleFrameworkForXcode` en bouwt zo de Kotlin-kern (`FordosCore`).
 
 ## Achtergrond
 `Info.plist` bevat `bluetooth-central` en `bluetooth-peripheral`. Zie `../KNOWN_LIMITATIONS.md` voor wat iOS

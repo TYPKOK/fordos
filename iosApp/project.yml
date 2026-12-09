@@ -1,41 +1,41 @@
 # XcodeGen-projectdefinitie. Op een Mac: `brew install xcodegen && xcodegen generate` in deze map.
-name: Fordis
+name: Fordos
 options:
-  bundleIdPrefix: nl.fordis
+  bundleIdPrefix: nl.fordos
   deploymentTarget:
     iOS: "16.0"
 targets:
-  Fordis:
+  Fordos:
     type: application
     platform: iOS
-    sources: [Fordis]
+    sources: [Fordos]
     scheme: {}
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: nl.fordis.poc
+        PRODUCT_BUNDLE_IDENTIFIER: nl.fordos.poc
         MARKETING_VERSION: 0.1.0-m1
         CURRENT_PROJECT_VERSION: 1
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: FORDIS PoC
-        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "FORDIS gebruikt Bluetooth om zonder internet testberichten uit te wisselen met andere FORDIS-apparaten in de buurt."
+        INFOPLIST_KEY_CFBundleDisplayName: FORDOS PoC
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "FORDOS gebruikt Bluetooth om zonder internet testberichten uit te wisselen met andere FORDOS-apparaten in de buurt."
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
-        OTHER_LDFLAGS: ["-framework", "FordisCore"]
+        OTHER_LDFLAGS: ["-framework", "FordosCore"]
         # Team-ID en bundel-ID worden in de cloudbouw meegegeven (zie docs/IOS_CLOUD_BUILD.md).
         CODE_SIGN_STYLE: Automatic
     info:
-      path: Fordis/Info.plist
+      path: Fordos/Info.plist
       properties:
         UIBackgroundModes: [bluetooth-central, bluetooth-peripheral]
-        NSBluetoothAlwaysUsageDescription: "FORDIS gebruikt Bluetooth om zonder internet testberichten uit te wisselen met andere FORDIS-apparaten in de buurt."
+        NSBluetoothAlwaysUsageDescription: "FORDOS gebruikt Bluetooth om zonder internet testberichten uit te wisselen met andere FORDOS-apparaten in de buurt."
         UILaunchScreen: {}
         # Huidige versie gebruikt alleen HMAC/SHA-256 voor authenticatie (vrijgesteld). Herzien bij M3 (E2E-versleuteling).
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     preBuildScripts:
-      - name: Kotlin-kern bouwen (FordisCore)
+      - name: Kotlin-kern bouwen (FordosCore)
         script: |
           cd "$SRCROOT/.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode

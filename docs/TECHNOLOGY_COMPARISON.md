@@ -1,7 +1,7 @@
 # Vergelijking Bluetooth- en LoRa-technologieën
 
 ## 1. Telefoon-naar-telefoon
-| Technologie | iOS | Android | iOS↔Android | Bereik (indicatief) | Achtergrond | Oordeel voor FORDIS |
+| Technologie | iOS | Android | iOS↔Android | Bereik (indicatief) | Achtergrond | Oordeel voor FORDOS |
 |---|---|---|---|---|---|---|
 | **BLE GATT (eigen protocol)** | ✅ Core Bluetooth | ✅ | ✅ standaard | 10–50 m binnen/buiten, afhankelijk van toestel | beperkt, maar door beide platformen ondersteund | **Gekozen** |
 | Bluetooth SIG Mesh | ❌ geen native node-rol | ❌ idem | via GATT-proxy | — | — | Ongeschikt (provisioning, kleine berichten, geen store-and-forward) |

@@ -1,4 +1,4 @@
-# FORDIS PoC — Testplan en testmatrix
+# FORDOS PoC — Testplan en testmatrix
 
 ## 1. Soorten bewijs (nooit door elkaar)
 | Label | Betekenis | Voorbeeld |

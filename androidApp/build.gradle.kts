@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "nl.fordis.app"
+    namespace = "nl.fordos.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "nl.fordis.poc"
+        applicationId = "nl.fordos.poc"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

@@ -8,7 +8,7 @@ kotlin {
     androidTarget { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
-            baseName = "FordisCore"
+            baseName = "FordosCore"
             isStatic = true
         }
     }
@@ -23,7 +23,7 @@ kotlin {
 }
 
 android {
-    namespace = "nl.fordis.core"
+    namespace = "nl.fordos.core"
     compileSdk = 35
     defaultConfig { minSdk = 26 }
     compileOptions {

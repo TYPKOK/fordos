@@ -1,4 +1,4 @@
-# FORDIS PoC — Ontwikkelplanning
+# FORDOS PoC — Ontwikkelplanning
 
 Werkwijze: per milestone een werkende, controleerbare versie. Elke milestone eindigt met: geslaagde geautomatiseerde tests,
 bijgewerkte documenten, en een korte lijst "wat nu op echte toestellen getest moet worden".
@@ -20,7 +20,7 @@ bijgewerkte documenten, en een korte lijst "wat nu op echte toestellen getest mo
 2. M2: 2 sessies. 3. M3: 2–3 sessies. 4. M6 parallel: 2–3 sessies. 5. M4: 2 sessies na binnenkomst hardware. 6. M5: 1–2. 7. M7/M8: 2.
 
 ## Ga/geen-ga-momenten
-- Na Testgroep A+D (M1/M2): werkt iOS-achtergrond voldoende? Zo niet → FORDIS-concept bijstellen naar "bewust actief relais" en dit expliciet rapporteren.
+- Na Testgroep A+D (M1/M2): werkt iOS-achtergrond voldoende? Zo niet → FORDOS-concept bijstellen naar "bewust actief relais" en dit expliciet rapporteren.
 - Vóór M4: licentiebesluit Meshtastic (GPL-3.0) en hardware-aankoop.
 
 ## Agentrollen (opdracht §22)
@@ -37,7 +37,7 @@ testregister: TEST_RESULTS.md.
 | 9-12-2026 | LoRa-hardware: akkoord in principe, **nog niet kopen** | M4 schuift achter M2/M3; geen aankoop zonder nieuw akkoord |
 | 9-12-2026 | Meshtastic GPL-3.0: **geaccepteerd voor de PoC**; later uitzoeken wat dit commercieel betekent | ADR-0006 blijft open voor productfase |
 | 9-12-2026 | Rekenregels AI (water e.d.): **later** | M6-berekeningen blijven configureerbaar zonder ingevulde waarden |
-| 9-12-2026 | FORDIS naar **eigen privérepository** `fordis-poc` | ADR-0008 bijgewerkt |
+| 9-12-2026 | FORDOS naar **eigen privérepository** `fordos` | ADR-0008 bijgewerkt |
 
 ## Nieuwe volgorde (na besluiten)
 1. iOS cloudbouw werkend + TestFlight → **eerste iPhone-test** (Testgroep A iOS↔iOS, C met 3 toestellen, D iOS-matrix).
@@ -46,4 +46,4 @@ testregister: TEST_RESULTS.md.
 4. M6 AI parallel. 5. LoRa (M4/M5) na akkoord aankoop.
 
 ## Afwijkingen van de opdracht
-- Het project is gestart in de map `fordis/` van de repository `vastgoedbeheer` en daarna met volledige geschiedenis verhuisd naar `fordis-poc` (ADR-0008).
+- Het project is gestart in de map `fordis/` van de repository `vastgoedbeheer` en daarna met volledige geschiedenis verhuisd naar `fordos` (ADR-0008).

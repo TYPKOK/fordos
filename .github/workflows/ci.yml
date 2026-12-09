@@ -22,7 +22,7 @@ jobs:
           for f in shared/build/test-results/jvmTest/*.xml; do grep -o 'testcase name="[^"]*"[^>]*>\s*<failure message="[^"]*' "$f" | head -20 | while IFS= read -r l; do echo "::error::${l:0:800}"; done; done
       - uses: actions/upload-artifact@v4
         with:
-          name: fordis-android-apk
+          name: fordos-android-apk
           path: androidApp/build/outputs/apk/release/*.apk
 
   ios-compile:
@@ -40,7 +40,7 @@ jobs:
         run: |
           set -o pipefail
           cd iosApp
-          xcodebuild -project Fordis.xcodeproj -scheme Fordis -configuration Debug \
+          xcodebuild -project Fordos.xcodeproj -scheme Fordos -configuration Debug \
             -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log || {
               grep -E "error:|^e: " build.log | sort -u | head -40 | while IFS= read -r l; do echo "::error::${l:0:900}"; done

@@ -1,4 +1,4 @@
-# FORDIS PoC — Architectuur
+# FORDOS PoC — Architectuur
 
 ## 1. Uitgangspunten
 1. **Elke module los testbaar en vervangbaar.** De protocolkern kent geen Bluetooth, LoRa of UI.
@@ -96,6 +96,6 @@ flowchart TB
 - [ADR-0005](docs/adr/0005-cryptografie.md) Cryptografie: HPKE + Ed25519, netwerksleutel voor deelname
 - [ADR-0006](docs/adr/0006-lora-via-meshtastic.md) LoRa via Meshtastic Client API
 - [ADR-0007](docs/adr/0007-lokale-ai.md) Lokale AI-runtimes en modellen
-- [ADR-0008](docs/adr/0008-locatie-in-repository.md) Locatie van FORDIS in deze repository
+- [ADR-0008](docs/adr/0008-locatie-in-repository.md) Locatie van FORDOS in deze repository
 
 Zie ook: [docs/TECHNOLOGY_COMPARISON.md](docs/TECHNOLOGY_COMPARISON.md) en [PROTOCOL_SPECIFICATION.md](PROTOCOL_SPECIFICATION.md).

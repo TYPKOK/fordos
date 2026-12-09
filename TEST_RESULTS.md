@@ -1,4 +1,4 @@
-# FORDIS PoC — Testresultaten
+# FORDOS PoC — Testresultaten
 
 ## Geautomatiseerde softwaretests (S / Sim)
 Uitgevoerd op 9 december 2026 in de ontwikkelomgeving (Linux, JDK 21) met `./gradlew :shared:jvmTest`.

@@ -11,6 +11,6 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "fordis"
+rootProject.name = "fordos"
 include(":shared")
 include(":androidApp")

@@ -1,4 +1,4 @@
-# FORDIS PoC — Licentieregister
+# FORDOS PoC — Licentieregister
 
 Gecontroleerd op 9 december 2026 via de genoemde bronnen. **Geen juridisch advies**; vóór commercieel gebruik juridisch laten toetsen.
 

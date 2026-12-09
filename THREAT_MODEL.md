@@ -1,4 +1,4 @@
-# FORDIS PoC — Dreigingsmodel
+# FORDOS PoC — Dreigingsmodel
 
 Scope: de PoC-apps, het BLE-protocol, de toekomstige LoRa-koppeling en lokale opslag. Methode: STRIDE per aanvaller.
 Niet in scope voor de PoC: staatsactoren met fysieke toegang tot ontgrendelde toestellen, supply-chain van besturingssystemen.
@@ -26,7 +26,7 @@ Niet in scope voor de PoC: staatsactoren met fysieke toegang tot ontgrendelde to
 | T8 | Eindeloze verspreiding / lussen (D) | A3 | hoplimiet, dedup, max. 6 relais, receipt-purge | laag |
 | T9 | Geheugen uitputten via fragmenten (D) | A2 | herassemblagelimieten; vóór AUTH alleen handshake | laag |
 | T10 | Accu leegtrekken via verbindingen (D) | A2, A4 | max. 3 uitgaande verbindingen, cooldown 20 s | middel (inkomend niet begrensd in M1) |
-| T11 | FORDIS-gebruikers herkennen/volgen (I) | A6 | geen naam/ID in advertentie; BLE-adres roteert (OS) | **middel**: vaste service-UUID verraadt "hier is een FORDIS-toestel"; NodeId zichtbaar voor deelnemers |
+| T11 | FORDOS-gebruikers herkennen/volgen (I) | A6 | geen naam/ID in advertentie; BLE-adres roteert (OS) | **middel**: vaste service-UUID verraadt "hier is een FORDOS-toestel"; NodeId zichtbaar voor deelnemers |
 | T12 | Verkeersanalyse (wie praat met wie) (I) | A1, A3 | sealed sender (M3) | middel: bestemming en timing blijven zichtbaar |
 | T13 | Gegevens op gestolen toestel (I) | A5 | OS-versleuteling; M3 eigen versleuteling met Keystore/Keychain | laag–middel |
 | T14 | Onbedoelde koppeling met openbare Meshtastic-netwerken (I/D) | — | eigen kanaal + PSK, PRIVATE_APP-poort, lage hoplimiet, alleen testapparaten | middel tot M4-configuratie is getest |

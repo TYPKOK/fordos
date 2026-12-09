@@ -47,7 +47,20 @@ jobs:
           req = urllib.request.Request("https://api.appstoreconnect.apple.com/v1/apps?limit=5", headers={"Authorization": "Bearer " + token})
           try:
               data = json.load(urllib.request.urlopen(req))
-              print("OK   Apple accepteert de API-sleutel. Apps:", [a["attributes"]["bundleId"] for a in data.get("data", [])])
+              print("OK   Apple accepteert de API-sleutel.")
+          except urllib.error.HTTPError as e:
+              body = e.read().decode(errors="replace")
+              print(f"FOUT Apple antwoordt HTTP {e.code}:", [ (x.get("code"), x.get("title"), x.get("detail")) for x in json.loads(body).get("errors", []) ] if body.startswith("{") else body[:300])
+              print("::error::API-sleutel geweigerd (HTTP %d). 401 = Key ID / Issuer ID / .p8 horen niet bij elkaar, of het is geen Team Key. 403 = rol of overeenkomst." % e.code)
+              raise SystemExit(1)
+          bid = os.environ["BUNDLE_ID"]
+          req = urllib.request.Request("https://api.appstoreconnect.apple.com/v1/apps?filter[bundleId]=" + bid, headers={"Authorization": "Bearer " + token})
+          try:
+              data = json.load(urllib.request.urlopen(req))
+              if not data.get("data"):
+                  print(f"::warning::Er bestaat nog geen app voor {bid} in App Store Connect. Het archief wordt gebouwd, maar uploaden lukt pas als de app daar is aangemaakt (zie docs/IOS_CLOUD_BUILD.md, stap 3).")
+              else:
+                  print(f"OK   App voor {bid} bestaat in App Store Connect.")
           except urllib.error.HTTPError as e:
               body = e.read().decode(errors="replace")
               print(f"FOUT Apple antwoordt HTTP {e.code}:", [ (x.get("code"), x.get("title"), x.get("detail")) for x in json.loads(body).get("errors", []) ] if body.startswith("{") else body[:300])

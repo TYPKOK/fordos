@@ -38,6 +38,10 @@ final class MeshController: NSObject, ObservableObject {
     private var outgoing: [UUID: CentralConnection] = [:]
     private var incoming: [UUID: IncomingSession] = [:]
     private var cooldownUntil: [UUID: Date] = [:]
+    /// Eerder ontdekte toestellen. Nodig omdat iOS elk toestel maar één keer per scan meldt
+    /// (AllowDuplicates=false): zonder deze lijst komt er na de eerste synchronisatie nooit een nieuwe verbinding.
+    private var known: [UUID: CBPeripheral] = [:]
+    private var lastScanRestart = Date.distantPast
     private let defaults = UserDefaults.standard
     private let snapshotURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("mesh-snapshot.bin")
     private var saveScheduled = false
@@ -116,6 +120,10 @@ final class MeshController: NSObject, ObservableObject {
 
     private func tick() {
         engine.expire()
+        if running {
+            reconnectKnown()
+            if Date().timeIntervalSince(lastScanRestart) > 60 { restartScan() } // nieuwe/gewijzigde Bluetooth-adressen vinden
+        }
         publish()
         queue.asyncAfter(deadline: .now() + 15) { [weak self] in self?.tick() }
     }
@@ -124,6 +132,37 @@ final class MeshController: NSObject, ObservableObject {
         cooldownUntil.removeAll()
         outgoing.values.forEach { $0.link?.refreshOffer() }
         incoming.values.forEach { $0.link?.refreshOffer() }
+        if running { reconnectKnown(); restartScan() }
+    }
+
+    /// Opnieuw verbinden met bekende toestellen waarvan de afkoelperiode voorbij is.
+    private func reconnectKnown() {
+        guard central.state == .poweredOn else { return }
+        for p in known.values { connect(p, reason: "reconnect") }
+    }
+
+    private func restartScan() {
+        guard central.state == .poweredOn else { return }
+        central.stopScan()
+        central.scanForPeripherals(withServices: [GattProfile.service], options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+        lastScanRestart = Date()
+    }
+
+    fileprivate func connect(_ p: CBPeripheral, reason: String) {
+        if outgoing[p.identifier] != nil { return }
+        if let until = cooldownUntil[p.identifier], until > Date() { return }
+        if outgoing.count >= 3 { return }
+        engine.event(type: "connect_attempt", detail: "id=\(p.identifier.uuidString) reason=\(reason)")
+        let conn = CentralConnection(owner: self, peripheral: p)
+        outgoing[p.identifier] = conn
+        updatePeer(p.identifier, status: "verbinden…")
+        central.connect(p, options: nil)
+        queue.asyncAfter(deadline: .now() + 15) { [weak self, weak conn] in
+            guard let self = self, let conn = conn, conn.link?.isAuthenticated != true else { return }
+            // Geen verbinding binnen 15 s: toestel waarschijnlijk weg of van adres gewisseld.
+            if conn.link == nil { self.known[p.identifier] = nil }
+            conn.close(reason: "timeout")
+        }
     }
 
     private func scheduleSave() {
@@ -174,6 +213,7 @@ final class MeshController: NSObject, ObservableObject {
         if central.state == .poweredOn && !central.isScanning {
             // Op de achtergrond negeert iOS AllowDuplicates en scant het minder vaak.
             central.scanForPeripherals(withServices: [GattProfile.service], options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+            lastScanRestart = Date()
             engine.event(type: "scan_started", detail: "")
         }
         if peripheralManager.state == .poweredOn && characteristics.isEmpty { addService() }
@@ -337,18 +377,9 @@ extension MeshController: CBCentralManagerDelegate {
     func centralManager(_ c: CBCentralManager, didDiscover p: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard running else { return }
         updatePeer(p.identifier, rssi: RSSI.intValue)
-        if outgoing[p.identifier] != nil { return }
-        if let until = cooldownUntil[p.identifier], until > Date() { return }
-        if outgoing.count >= 3 { return }
-        engine.event(type: "device_discovered", detail: "id=\(p.identifier.uuidString) rssi=\(RSSI)")
-        let conn = CentralConnection(owner: self, peripheral: p)
-        outgoing[p.identifier] = conn
-        updatePeer(p.identifier, status: "verbinden…")
-        c.connect(p, options: nil)
-        queue.asyncAfter(deadline: .now() + 15) { [weak self, weak conn] in
-            guard let conn = conn, conn.link?.isAuthenticated != true else { return }
-            conn.close(reason: "timeout"); _ = self
-        }
+        if known[p.identifier] == nil { engine.event(type: "device_discovered", detail: "id=\(p.identifier.uuidString) rssi=\(RSSI)") }
+        known[p.identifier] = p
+        connect(p, reason: "discovered")
     }
 
     func centralManager(_ c: CBCentralManager, didConnect p: CBPeripheral) {

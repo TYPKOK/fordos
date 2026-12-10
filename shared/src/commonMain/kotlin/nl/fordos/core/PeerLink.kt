@@ -35,6 +35,14 @@ class SessionRegistry(private val self: NodeId) {
         val existing = active[peer]
         if (existing == null || existing.state == LinkState.CLOSED) { active[peer] = link; return true }
         if (existing === link) return true
+        // Zelfde rol als de bestaande sessie: een toestel heeft per rol maar één verbinding met dezelfde peer,
+        // dus de oude is achterhaald (verbinding weg zonder dat het Close-frame aankwam). Ook een sessie die al
+        // klaar is met synchroniseren (IDLE) mag plaatsmaken. Anders zou een nieuwe ontmoeting voorgoed geweigerd worden.
+        if (existing.isCentral == link.isCentral || existing.state == LinkState.IDLE) {
+            active[peer] = link
+            existing.close(if (existing.isCentral == link.isCentral) CloseReason.TRANSPORT_LOST else CloseReason.DUPLICATE_SESSION)
+            return true
+        }
         val preferredIsCentral = self < peer
         return if (link.isCentral == preferredIsCentral && existing.isCentral != preferredIsCentral) {
             active[peer] = link

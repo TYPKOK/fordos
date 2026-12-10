@@ -456,6 +456,12 @@ extension MeshController: CBPeripheralManagerDelegate {
 
     func peripheralManager(_ pm: CBPeripheralManager, central: CBCentral, didSubscribeTo c: CBCharacteristic) {
         guard let code = GattProfile.channel(of: c.uuid) else { return }
+        // Nieuwe verbinding van een bekende central terwijl de oude sessie nog bestaat (afmelding gemist):
+        // oude sessie opruimen, anders wordt er nooit een nieuwe sessie gestart.
+        if let old = incoming[central.identifier], old.subscribed.contains(code) || old.link?.isClosed == true {
+            old.link?.closeTransportLost()
+            incoming[central.identifier] = nil
+        }
         let s = incoming[central.identifier] ?? IncomingSession(central: central)
         incoming[central.identifier] = s
         s.subscribed.insert(code)
@@ -469,7 +475,11 @@ extension MeshController: CBPeripheralManagerDelegate {
         s.link = l
         let id = central.identifier
         l.setOnSyncComplete { [weak self] in self?.updatePeer(id, nodeId: l.peerIdHex, status: "gesynchroniseerd (peripheral)", exchangedDelta: Int(l.exchanged)) }
-        l.setOnClosed { [weak self] reason in self?.logEncounter(role: "peripheral", id: id, link: l, outcome: reason) }
+        l.setOnClosed { [weak self, weak s] reason in
+            guard let self = self else { return }
+            self.logEncounter(role: "peripheral", id: id, link: l, outcome: reason)
+            if let s = s, self.incoming[id] === s { self.incoming[id] = nil }
+        }
         l.start()
     }
 

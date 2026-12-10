@@ -24,6 +24,7 @@ fun encounter(
     a: SimDevice, b: SimDevice, mtu: Int = 180,
     keyA: ByteArray = TEST_NET_KEY, keyB: ByteArray = TEST_NET_KEY,
     maxFragments: Int = Int.MAX_VALUE,
+    leaveBOpen: Boolean = false,
     tamper: ((from: String, Channel, ByteArray) -> ByteArray?)? = null,
 ): EncounterResult {
     val pending = ArrayDeque<Triple<Boolean, Channel, ByteArray>>() // first=true: naar b
@@ -39,8 +40,9 @@ fun encounter(
         val data = if (tamper == null) frag else tamper(if (toB) a.name else b.name, ch, frag) ?: continue
         if (toB) lb.onFragment(ch, data) else la.onFragment(ch, data)
     }
-    if (la.state != LinkState.CLOSED) la.close(CloseReason.NORMAL)
-    if (lb.state != LinkState.CLOSED) lb.close(CloseReason.NORMAL)
+    if (leaveBOpen) { if (la.state != LinkState.CLOSED) la.close(CloseReason.TRANSPORT_LOST) }
+    else if (la.state != LinkState.CLOSED) la.close(CloseReason.NORMAL)
+    if (!leaveBOpen && lb.state != LinkState.CLOSED) lb.close(CloseReason.NORMAL)
     return EncounterResult(la, lb, count)
 }
 

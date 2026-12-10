@@ -83,6 +83,7 @@ class LinkHandle internal constructor(private val link: PeerLink) {
     val peerIdHex: String? get() = link.peerId?.toString()
     val isClosed: Boolean get() = link.state == LinkState.CLOSED
     val isAuthenticated: Boolean get() = link.stats.authenticatedAtMs != null
+    val isClosed: Boolean get() = link.state == LinkState.CLOSED
     val exchanged: Int get() = link.stats.bundlesSent + link.stats.bundlesReceived
 
     fun start() = link.start()

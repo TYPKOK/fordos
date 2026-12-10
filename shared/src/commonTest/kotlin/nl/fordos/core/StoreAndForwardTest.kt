@@ -141,6 +141,20 @@ class StoreAndForwardTest {
         }
     }
 
+    /** Gevonden op 2 iPhones: Close-frame ging verloren, oude sessie bleef hangen en blokkeerde elke volgende ontmoeting. */
+    @Test fun staleSessionDoesNotBlockNextEncounter() {
+        repeat(20) {
+            val a = dev("A"); val b = dev("B")
+            a.send(b, "eerste")
+            encounter(a, b, leaveBOpen = true)
+            assertEquals(listOf("eerste"), b.inboxTexts())
+            val m = a.send(b, "tweede")
+            encounter(a, b)
+            assertTrue("tweede" in b.inboxTexts(), "tweede bericht niet afgeleverd")
+            assertEquals(DeliveryState.DELIVERED, a.state(m))
+        }
+    }
+
     @Test fun manyMessagesBothDirections() {
         val a = dev("A"); val b = dev("B")
         repeat(30) { a.send(b, "a$it"); b.send(a, "b$it") }

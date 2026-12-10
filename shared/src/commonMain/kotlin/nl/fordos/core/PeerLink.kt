@@ -90,6 +90,8 @@ class PeerLink(
         private set
     var peerId: NodeId? = null
         private set
+    /** Heeft deze sessie de HELLO van de peer al ontvangen? Zo ja, dan hoort een nieuwe HELLO bij een nieuwe sessie. */
+    val hasPeerHello get() = peerHello != null
     val stats = LinkStats(clock.nowMillis())
     var onClosed: ((CloseReason) -> Unit)? = null
     var onSyncComplete: (() -> Unit)? = null
@@ -266,6 +268,20 @@ class PeerLink(
     }
 
     companion object {
+        /** Is dit het eerste fragment van een HELLO (begin van een nieuwe sessie)? */
+        fun isHelloFragment(channel: Channel, fragment: ByteArray): Boolean =
+            channel == Channel.HANDSHAKE && fragment.size > Fragmenter.HEADER_SIZE &&
+                fragment[2].toInt() == 0 && fragment[3].toInt() == 0 &&           // eerste fragment van de overdracht
+                (fragment[Fragmenter.HEADER_SIZE].toInt() and 0xFF) == Frame.T_HELLO
+
+        /**
+         * Moet de peripheral-kant voor dit fragment een nieuwe sessie starten? Ja als er nog geen (open) sessie is,
+         * of als de huidige sessie al een HELLO had: de central is dan opnieuw verbonden over dezelfde Bluetooth-
+         * verbinding zonder dat het besturingssysteem een nieuwe aanmelding meldde (gezien op twee iPhones, 10-12-2026).
+         */
+        fun needsNewSession(current: PeerLink?, channel: Channel, fragment: ByteArray): Boolean =
+            isHelloFragment(channel, fragment) && (current == null || current.state == LinkState.CLOSED || current.hasPeerHello)
+
         const val PROTOCOL_VERSION = 1
         const val CAPABILITIES = 0x01 // bit0: BLE
         private val AUTH_LABEL = "FORDOS-AUTH-v1".encodeToByteArray()

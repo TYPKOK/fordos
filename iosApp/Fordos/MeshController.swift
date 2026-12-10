@@ -42,6 +42,7 @@ final class MeshController: NSObject, ObservableObject {
     /// (AllowDuplicates=false): zonder deze lijst komt er na de eerste synchronisatie nooit een nieuwe verbinding.
     private var known: [UUID: CBPeripheral] = [:]
     private var lastScanRestart = Date.distantPast
+    fileprivate var knownNode: [UUID: String] = [:]
     private let defaults = UserDefaults.standard
     private let snapshotURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("mesh-snapshot.bin")
     private var saveScheduled = false
@@ -285,7 +286,14 @@ final class MeshController: NSObject, ObservableObject {
             link?.closeNormal()
             owner.central.cancelPeripheralConnection(peripheral)
             owner.outgoing[peripheral.identifier] = nil
-            owner.cooldownUntil[peripheral.identifier] = Date().addingTimeInterval(20)
+            // Beide toestellen zijn central én peripheral. Om botsende gelijktijdige verbindingen te beperken
+            // wacht het toestel met de hoogste NodeId langer; het andere neemt meestal het initiatief.
+            var wait: TimeInterval = 20
+            if let peer = link?.peerIdHex ?? owner.knownNode[peripheral.identifier] {
+                owner.knownNode[peripheral.identifier] = peer
+                if owner.engine.nodeIdHex > peer { wait = 45 }
+            }
+            owner.cooldownUntil[peripheral.identifier] = Date().addingTimeInterval(wait)
         }
 
         func write(_ code: Int32, _ data: Data) { writes.append((code, data)); pump() }
@@ -449,7 +457,19 @@ extension MeshController: CBPeripheralManagerDelegate {
             guard let code = GattProfile.channel(of: r.characteristic.uuid), let v = r.value, r.offset == 0 else {
                 pm.respond(to: requests[0], withResult: .requestNotSupported); return
             }
-            incoming[r.central.identifier]?.link?.onFragment(channel: code, data: v)
+            var s = incoming[r.central.identifier]
+            let newSession = s?.link.map { $0.needsNewSession(channel: code, data: v) } ?? engine.isHelloFragment(channel: code, data: v)
+            if newSession {
+                // De central begint opnieuw (HELLO) zonder dat iOS een nieuwe aanmelding meldde: verse sessie.
+                s?.link?.closeTransportLost()
+                let fresh = IncomingSession(central: r.central)
+                fresh.subscribed = Set(GattProfile.channels.keys)
+                incoming[r.central.identifier] = fresh
+                engine.event(type: "session_restart", detail: "role=peripheral id=\(r.central.identifier.uuidString)")
+                startIncomingLink(fresh)
+                s = fresh
+            }
+            s?.link?.onFragment(channel: code, data: v)
         }
         pm.respond(to: requests[0], withResult: .success)
     }
@@ -467,6 +487,11 @@ extension MeshController: CBPeripheralManagerDelegate {
         s.subscribed.insert(code)
         updatePeer(central.identifier, status: "verbonden (peripheral)")
         guard s.subscribed.count == 4, s.link == nil else { return }
+        startIncomingLink(s)
+    }
+
+    private func startIncomingLink(_ s: IncomingSession) {
+        let central = s.central
         let l = engine.createLink(isCentral: false, maxFragmentSize: Int32(central.maximumUpdateValueLength)) { [weak self, weak s] ch, data in
             guard let self = self, let s = s else { return }
             s.pending.append((ch.int32Value, data as Data))

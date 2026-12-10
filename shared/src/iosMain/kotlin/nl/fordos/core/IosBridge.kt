@@ -55,6 +55,8 @@ class FordosEngine(nodeIdHex: String?, private val networkKey: String, relayEnab
         null
     } catch (e: Exception) { e.message ?: "fout" }
 
+    fun isHelloFragment(channel: Int, data: NSData): Boolean = PeerLink.isHelloFragment(Channel.of(channel), data.toByteArray())
+
     fun createLink(isCentral: Boolean, maxFragmentSize: Int, transmit: (Int, NSData) -> Unit): LinkHandle =
         LinkHandle(PeerLink(node, registry, networkKey.encodeToByteArray(), isCentral, maxFragmentSize, { ch, bytes -> transmit(ch.code, bytes.toNSData()) }))
 
@@ -82,6 +84,8 @@ class FordosEngine(nodeIdHex: String?, private val networkKey: String, relayEnab
 class LinkHandle internal constructor(private val link: PeerLink) {
     val peerIdHex: String? get() = link.peerId?.toString()
     val isClosed: Boolean get() = link.state == LinkState.CLOSED
+    /** Zie PeerLink.needsNewSession. */
+    fun needsNewSession(channel: Int, data: NSData): Boolean = PeerLink.needsNewSession(link, Channel.of(channel), data.toByteArray())
     val isAuthenticated: Boolean get() = link.stats.authenticatedAtMs != null
     val exchanged: Int get() = link.stats.bundlesSent + link.stats.bundlesReceived
 

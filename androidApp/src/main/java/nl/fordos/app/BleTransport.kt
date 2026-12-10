@@ -178,7 +178,17 @@ class BleTransport(private val context: Context, private val rt: FordosRuntime) 
             val ch = GattProfile.channelOf(characteristic.uuid)
             val ok = ch != null && !preparedWrite && offset == 0 && value != null
             if (responseNeeded) server?.sendResponse(device, requestId, if (ok) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE, offset, null)
-            if (ok) rt.post { peripherals[device.address]?.link?.onFragment(ch!!, value!!) }
+            if (ok) rt.post {
+                val ps = peripherals.getOrPut(device.address) { PeripheralSession(device) }
+                if (PeerLink.needsNewSession(ps.link, ch!!, value!!)) {
+                    // Central begint opnieuw over dezelfde verbinding: verse sessie (zie PeerLink.needsNewSession).
+                    ps.link?.close(CloseReason.TRANSPORT_LOST)
+                    ps.link = null
+                    rt.log.event("session_restart", "role" to "peripheral", "device" to device.address)
+                    ps.startLink()
+                }
+                ps.link?.onFragment(ch, value)
+            }
         }
 
         override fun onDescriptorWriteRequest(device: BluetoothDevice, requestId: Int, descriptor: BluetoothGattDescriptor, preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray?) {

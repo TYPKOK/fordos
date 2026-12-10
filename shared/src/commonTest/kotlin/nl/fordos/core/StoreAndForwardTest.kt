@@ -155,6 +155,25 @@ class StoreAndForwardTest {
         }
     }
 
+    /** Gevonden op 2 iPhones: central verbindt opnieuw, peripheral krijgt geen nieuwe aanmelding maar wel een nieuwe HELLO. */
+    @Test fun newHelloOnExistingLinkStartsNewSession() {
+        val a = dev("A"); val b = dev("B")
+        val sentToB = ArrayDeque<Pair<Channel, ByteArray>>()
+        val first = PeerLink(a.node, a.registry, TEST_NET_KEY, isCentral = true, maxFragmentSize = 180, transmit = { ch, f -> sentToB.addLast(ch to f) })
+        assertFalse(PeerLink.needsNewSession(null, Channel.INVENTORY, byteArrayOf(0, 0, 0, 0, 0, 1, 1)))
+        first.start()
+        val (ch, hello) = sentToB.removeFirst()
+        assertTrue(PeerLink.isHelloFragment(ch, hello))
+        assertTrue(PeerLink.needsNewSession(null, ch, hello))
+        val lb = PeerLink(b.node, b.registry, TEST_NET_KEY, isCentral = false, maxFragmentSize = 180, transmit = { _, _ -> })
+        lb.start()
+        assertFalse(PeerLink.needsNewSession(lb, ch, hello), "verse sessie verwacht juist een HELLO")
+        lb.onFragment(ch, hello)
+        assertTrue(PeerLink.needsNewSession(lb, ch, hello), "tweede HELLO = nieuwe sessie")
+        lb.close(CloseReason.TRANSPORT_LOST)
+        assertTrue(PeerLink.needsNewSession(lb, ch, hello))
+    }
+
     @Test fun manyMessagesBothDirections() {
         val a = dev("A"); val b = dev("B")
         repeat(30) { a.send(b, "a$it"); b.send(a, "b$it") }

@@ -33,3 +33,8 @@ Soort resultaat: **hardware**, informeel (nog geen volledig testprotocol).
 - Hertest na update (10-12-2026): het **oude** bericht kwam aan; een **nieuw** bericht daarna niet.
 - Waarschijnlijke oorzaak: het Close-frame ging verloren bij het verbreken, de oude sessie bleef "actief" en elke volgende sessie werd als dubbel geweigerd. **Nagebootst in simulatie** (test `staleSessionDoesNotBlockNextEncounter` faalt zonder herstel, slaagt met herstel; 36/36 tests groen).
 - Herstel in volgende TestFlight-build (10-12-2026). **Nog niet op hardware getest.**
+- Derde test (10-12-2026, build 10, iOS 27.2): gebruiker zag "niets komt aan". **Logboek toestel A geanalyseerd:**
+  - Beide berichten A→B zijn wél afgeleverd en bevestigd, maar pas na ±7–9 minuten (latency 442 s en 536 s); bericht B→A kwam in dezelfde sessie aan.
+  - Oorzaak van de vertraging: veel sessies waarin A (central) een HELLO stuurde en **geen antwoord** kreeg (41 bytes uit, 0 in), of direct PROTOCOL_ERROR. B kreeg bij een nieuwe verbinding over dezelfde Bluetooth-verbinding geen nieuwe aanmelding van iOS; de HELLO kwam bij de oude (afgesloten of al gesynchroniseerde) sessie terecht.
+  - Daarnaast botsten gelijktijdige verbindingen in beide richtingen vaak (DUPLICATE_SESSION).
+  - Herstel (build 11): peripheral start een verse sessie bij een nieuwe HELLO (`PeerLink.needsNewSession`, ook op Android), en het toestel met de hoogste ID wacht langer met opnieuw verbinden. 37/37 tests groen. **Nog niet op hardware getest.**

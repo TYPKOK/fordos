@@ -30,15 +30,16 @@ class ContactItem(val nodeId: String, val direct: Boolean, val fingerprint: Stri
  * Cryptografie geleverd door Swift (Apple CryptoKit), zie iosApp/Fordos/CryptoKitProvider.swift.
  * Kotlin/Native kan CryptoKit niet rechtstreeks aanroepen; daarom deze smalle brug.
  */
+// Parameternamen bewust anders dan in E2eCrypto: anders botsen de Objective-C-selectors en hernoemt Kotlin de labels.
 interface IosCrypto {
     fun generateSigningKey(): NSData
-    fun signingPublic(privateKey: NSData): NSData?
+    fun signingPublic(seed: NSData): NSData?
     fun generateAgreementKey(): NSData
-    fun agreementPublic(privateKey: NSData): NSData?
-    fun sign(privateKey: NSData, message: NSData): NSData?
-    fun verify(publicKey: NSData, message: NSData, signature: NSData): Boolean
-    fun hpkeSeal(recipientPublic: NSData, info: NSData, aad: NSData, plaintext: NSData): NSData?
-    fun hpkeOpen(recipientPrivate: NSData, info: NSData, aad: NSData, sealed: NSData): NSData?
+    fun agreementPublic(secret: NSData): NSData?
+    fun sign(seed: NSData, data: NSData): NSData?
+    fun verify(key: NSData, data: NSData, sig: NSData): Boolean
+    fun hpkeSeal(recipient: NSData, info: NSData, aad: NSData, plain: NSData): NSData?
+    fun hpkeOpen(secret: NSData, info: NSData, aad: NSData, box: NSData): NSData?
 }
 
 private class IosE2eCrypto(private val p: IosCrypto) : E2eCrypto {

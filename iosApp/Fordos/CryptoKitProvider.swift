@@ -11,36 +11,36 @@ final class CryptoKitProvider: NSObject, IosCrypto {
 
     func generateSigningKey() -> Data { Curve25519.Signing.PrivateKey().rawRepresentation }
 
-    func signingPublic(privateKey: Data) -> Data? {
-        try? Curve25519.Signing.PrivateKey(rawRepresentation: privateKey).publicKey.rawRepresentation
+    func signingPublic(seed: Data) -> Data? {
+        try? Curve25519.Signing.PrivateKey(rawRepresentation: seed).publicKey.rawRepresentation
     }
 
     func generateAgreementKey() -> Data { Curve25519.KeyAgreement.PrivateKey().rawRepresentation }
 
-    func agreementPublic(privateKey: Data) -> Data? {
-        try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: privateKey).publicKey.rawRepresentation
+    func agreementPublic(secret: Data) -> Data? {
+        try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: secret).publicKey.rawRepresentation
     }
 
-    func sign(privateKey: Data, message: Data) -> Data? {
-        try? Curve25519.Signing.PrivateKey(rawRepresentation: privateKey).signature(for: message)
+    func sign(seed: Data, data: Data) -> Data? {
+        try? Curve25519.Signing.PrivateKey(rawRepresentation: seed).signature(for: data)
     }
 
-    func verify(publicKey: Data, message: Data, signature: Data) -> Bool {
-        guard let pk = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKey) else { return false }
-        return pk.isValidSignature(signature, for: message)
+    func verify(key: Data, data: Data, sig: Data) -> Bool {
+        guard let pk = try? Curve25519.Signing.PublicKey(rawRepresentation: key) else { return false }
+        return pk.isValidSignature(sig, for: data)
     }
 
-    func hpkeSeal(recipientPublic: Data, info: Data, aad: Data, plaintext: Data) -> Data? {
-        guard let pk = try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: recipientPublic),
+    func hpkeSeal(recipient: Data, info: Data, aad: Data, plain: Data) -> Data? {
+        guard let pk = try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: recipient),
               var sender = try? HPKE.Sender(recipientKey: pk, ciphersuite: suite, info: info),
-              let ct = try? sender.seal(plaintext, authenticating: aad) else { return nil }
+              let ct = try? sender.seal(plain, authenticating: aad) else { return nil }
         return sender.encapsulatedKey + ct
     }
 
-    func hpkeOpen(recipientPrivate: Data, info: Data, aad: Data, sealed: Data) -> Data? {
-        guard sealed.count >= 48, let sk = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: recipientPrivate) else { return nil }
-        guard var r = try? HPKE.Recipient(privateKey: sk, ciphersuite: suite, info: info, encapsulatedKey: Data(sealed.prefix(32))) else { return nil }
-        return try? r.open(Data(sealed.dropFirst(32)), authenticating: aad)
+    func hpkeOpen(secret: Data, info: Data, aad: Data, box: Data) -> Data? {
+        guard box.count >= 48, let sk = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: secret) else { return nil }
+        guard var r = try? HPKE.Recipient(privateKey: sk, ciphersuite: suite, info: info, encapsulatedKey: Data(box.prefix(32))) else { return nil }
+        return try? r.open(Data(box.dropFirst(32)), authenticating: aad)
     }
 }
 

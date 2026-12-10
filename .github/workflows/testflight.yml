@@ -21,7 +21,7 @@ jobs:
           sudo xcode-select -s "$X/Contents/Developer"; xcodebuild -version
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: "17" }
+        with: { distribution: temurin, java-version: "17", cache: gradle }  # cache: minder downloads (Maven Central gaf 429)
       - name: Controle secrets
         run: |
           for v in TEAM_ID KEY_ID ISSUER_ID; do [ -n "${!v}" ] || { echo "::error::Secret voor $v ontbreekt (zie docs/IOS_CLOUD_BUILD.md)"; exit 1; }; done

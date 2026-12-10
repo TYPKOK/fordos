@@ -18,7 +18,12 @@ kotlin {
 
     sourceSets {
         val commonMain by getting
-        val jvmCommonMain by creating { dependsOn(commonMain) }
+        // BouncyCastle (MIT-achtige licentie): HPKE (RFC 9180), X25519, Ed25519 voor JVM en Android.
+        // Op iOS levert Apple CryptoKit dezelfde primitieven (zie iosApp/Fordos/CryptoKitProvider.swift).
+        val jvmCommonMain by creating {
+            dependsOn(commonMain)
+            dependencies { implementation("org.bouncycastle:bcprov-jdk18on:1.79") }
+        }
         val jvmMain by getting { dependsOn(jvmCommonMain) }
         val androidMain by getting { dependsOn(jvmCommonMain) }
         commonTest.dependencies { implementation(kotlin("test")) }

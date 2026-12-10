@@ -3,7 +3,7 @@ name: Fordos
 options:
   bundleIdPrefix: nl.fordos
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "17.0"  # HPKE in CryptoKit vereist iOS 17
 targets:
   Fordos:
     type: application

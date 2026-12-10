@@ -79,6 +79,8 @@ private fun Dashboard(s: UiState, rt: FordosRuntime, requestPermissions: () -> U
         Text("Technische testversie. Alleen fictieve testberichten gebruiken.", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
         SelectionContainer { Row2("Apparaat-ID", s.nodeId) }
+        SelectionContainer { Row2("Sleutel-vingerafdruk", s.fingerprint) }
+        Row2("Bekende sleutels", "${s.contacts.count { it.direct }} ontmoet · ${s.contacts.count { !it.direct }} via anderen")
         Row2("Besturingssysteem", s.os)
         Row2("Bluetooth", s.bluetooth)
         Row2("LoRa", "niet gekoppeld (M4)")
@@ -113,7 +115,9 @@ private fun Messages(s: UiState, rt: FordosRuntime) {
     var prio by remember { mutableStateOf(Priority.NORMAL) }
     var ttl by remember { mutableStateOf("24") }
     var error by remember { mutableStateOf<String?>(null) }
-    val known = s.peers.mapNotNull { it.nodeId }.distinct()
+    // Alleen toestellen waarvan de sleutel bekend is: daarnaar kan versleuteld worden verstuurd.
+    val withKey = s.contacts.map { it.nodeId }.toSet()
+    val known = (s.peers.mapNotNull { it.nodeId } + s.contacts.map { it.nodeId }).distinct().filter { it in withKey }
     LazyColumn {
         item {
             Text("Nieuw testbericht", style = MaterialTheme.typography.titleMedium)
@@ -126,7 +130,7 @@ private fun Messages(s: UiState, rt: FordosRuntime) {
                 Priority.entries.forEach { p -> FilterChip(selected = prio == p, onClick = { prio = p }, label = { Text(p.name) }, modifier = Modifier.padding(end = 4.dp)) }
                 OutlinedTextField(ttl, { ttl = it.filter(Char::isDigit) }, label = { Text("Geldig (uur)") }, singleLine = true, modifier = Modifier.width(110.dp))
             }
-            Text("Transport: Bluetooth LE (LoRa vanaf M4)", style = MaterialTheme.typography.bodySmall)
+            Text("End-to-end versleuteld: alleen de ontvanger kan het lezen. Transport: Bluetooth LE (LoRa vanaf M4)", style = MaterialTheme.typography.bodySmall)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(onClick = {
                 error = null

@@ -11,8 +11,15 @@ data class MeshConfig(
     val maxHopLimit: Int = 16,
     /** Toegestane klokafwijking tussen apparaten. */
     val maxClockSkewSec: Long = 3600,
-    /** Spam-bescherming: max. door te geven bundels per (zichtbare) afzender per uur. */
-    val maxRelayPerSourcePerHour: Int = 60,
+    /**
+     * Spam-bescherming: max. door te geven bundels per directe buur per uur. (Sinds M3 is de afzender
+     * verborgen — sealed sender — dus begrenzen we per toestel waarvan we de bundel krijgen.)
+     */
+    val maxRelayPerNeighborPerHour: Int = 120,
+    /** Maximaal aantal bewaarde contacten (publieke sleutels). */
+    val maxContacts: Int = 500,
+    /** Maximaal aantal sleutelrecords dat per ontmoeting wordt doorgegeven. */
+    val maxKeyRecordsPerExchange: Int = 20,
     /** Begrensde verspreiding: na zoveel relais alleen nog rechtstreeks aan de bestemming aanbieden. */
     val maxHandoffsPerBundle: Int = 6,
     /** Mag dit apparaat berichten van anderen doorgeven (Mesh Test Mode)? */
@@ -42,9 +49,11 @@ class StoredBundle(
     val id get() = bundle.id
 }
 
-class OutboxEntry(val bundle: Bundle, val createdAtMs: Long, var state: DeliveryState, val relays: MutableSet<NodeId> = mutableSetOf(), var deliveredAtMs: Long? = null)
+/** Eigen verzonden bericht. [text] is de leesbare tekst (alleen op dit toestel; onderweg is alles versleuteld). */
+class OutboxEntry(val bundle: Bundle, val text: ByteArray, val createdAtMs: Long, var state: DeliveryState, val relays: MutableSet<NodeId> = mutableSetOf(), var deliveredAtMs: Long? = null)
 
-class InboxEntry(val bundle: Bundle, val receivedAtMs: Long, val hopCount: Int, val fromPeer: NodeId)
+/** Ontvangen bericht na ontsleutelen. [sender] is gecontroleerd via de handtekening; [fromPeer] is de laatste buur. */
+class InboxEntry(val bundle: Bundle, val text: ByteArray, val sender: NodeId, val receivedAtMs: Long, val hopCount: Int, val fromPeer: NodeId)
 
 data class MeshCounters(val stored: Int, val created: Int, val handedOver: Int, val delivered: Int, val expired: Int, val inbox: Int, val relayed: Int)
 
@@ -53,11 +62,15 @@ data class MeshCounters(val stored: Int, val created: Int, val handedOver: Int, 
  * Niet thread-safe: de platformlaag roept dit aan vanaf één seriële wachtrij.
  */
 class MeshNode(
-    val self: NodeId,
+    val identity: Identity,
+    val crypto: E2eCrypto,
     val config: MeshConfig = MeshConfig(),
     val clock: Clock,
     val log: DiagnosticsLog = DiagnosticsLog(clock),
 ) {
+    val self: NodeId = identity.nodeId
+    val ownKeys: KeyRecord = identity.keyRecord(crypto)
+    private val contacts = LinkedHashMap<NodeId, Contact>()
     private val store = LinkedHashMap<MessageId, StoredBundle>()
     private val outbox = LinkedHashMap<MessageId, OutboxEntry>()
     private val inbox = LinkedHashMap<MessageId, InboxEntry>()
@@ -68,6 +81,45 @@ class MeshNode(
     var onChange: (() -> Unit)? = null
 
     private fun nowSec() = clock.nowMillis() / 1000
+
+    fun contacts(): List<Contact> = contacts.values.toList()
+    fun contact(id: NodeId): Contact? = contacts[id]
+
+    /**
+     * Neemt sleutelrecords op (uit een ontmoeting of uit een ontvangen bericht). Alleen geldig ondertekende records;
+     * een record waarvan de NodeId gelijk is aan [directPeer] telt als "zelf ontmoet".
+     * Een ander sleutelpaar voor een bekende NodeId kan alleen door een (64-bit) botsing ontstaan en wordt geweigerd.
+     */
+    fun learnKeys(records: List<KeyRecord>, directPeer: NodeId?): Int {
+        var added = 0
+        val now = clock.nowMillis()
+        for (rec in records.take(config.maxKeyRecordsPerExchange + 1)) {
+            val id = rec.nodeId
+            if (id == self) continue
+            if (!rec.isValid(crypto)) { log.event("key_record_invalid", "node" to id); continue }
+            val existing = contacts[id]
+            if (existing != null) {
+                if (!existing.keys.sameKeys(rec)) { log.event("key_conflict", "node" to id); continue }
+                existing.lastSeenMs = now
+                if (id == directPeer && !existing.direct) existing.direct = true
+                continue
+            }
+            if (contacts.size >= config.maxContacts) {
+                // Oudste niet-direct ontmoete contact eerst weg.
+                val victim = contacts.values.filter { !it.direct }.minByOrNull { it.lastSeenMs } ?: contacts.values.minByOrNull { it.lastSeenMs }
+                victim?.let { contacts.remove(it.nodeId) }
+            }
+            contacts[id] = Contact(rec, id == directPeer, now, now)
+            log.event("contact_learned", "node" to id, "direct" to (id == directPeer), "fingerprint" to rec.fingerprint())
+            added++
+        }
+        if (added > 0) onChange?.invoke()
+        return added
+    }
+
+    /** Wat we bij een ontmoeting delen: eigen sleutels eerst, dan recent geziene contacten. */
+    fun keyRecordsToShare(): List<KeyRecord> =
+        listOf(ownKeys) + contacts.values.sortedByDescending { it.lastSeenMs }.take(config.maxKeyRecordsPerExchange).map { it.keys }
 
     fun outbox(): List<OutboxEntry> = outbox.values.toList()
     fun inbox(): List<InboxEntry> = inbox.values.toList()
@@ -85,27 +137,35 @@ class MeshNode(
         relayed = store.values.count { it.origin == Origin.RELAYED },
     )
 
-    /** Maakt een nieuw (test)bericht aan en plaatst het in de lokale wachtrij. */
+    /**
+     * Maakt een nieuw (test)bericht aan, versleuteld voor de ontvanger, en plaatst het in de lokale wachtrij.
+     * Vereist de publieke sleutel van de ontvanger (zelf ontmoet of via een ander toestel doorgekregen).
+     */
     fun createMessage(
         destination: NodeId,
-        payload: ByteArray,
+        text: ByteArray,
         priority: Priority = Priority.NORMAL,
         ttlSec: Long = config.defaultTtlSec,
         hopLimit: Int = config.defaultHopLimit,
-        flags: Int = Bundle.FLAG_TEST,
     ): Bundle {
-        require(payload.size <= config.maxPayloadBytes) { "Bericht te groot (max ${config.maxPayloadBytes} bytes)" }
+        require(text.size <= config.maxPayloadBytes - MessageSeal.OVERHEAD) { "Bericht te groot (max ${config.maxPayloadBytes - MessageSeal.OVERHEAD} bytes)" }
         require(destination != self) { "Bestemming is dit apparaat zelf" }
+        require(!destination.isBroadcast && !destination.isZero) { "Ongeldige bestemming" }
+        val recipient = contacts[destination]?.keys
+            ?: throw IllegalArgumentException("Sleutel van ontvanger onbekend: laat de toestellen elkaar eerst ontmoeten (direct of via een ander toestel)")
         val now = nowSec()
-        val bundle = Bundle(
-            kind = BundleKind.DATA, flags = flags, priority = priority,
+        val r = PlatformCrypto.randomBytes(MessageSeal.R_SIZE)
+        val header = Bundle(
+            kind = BundleKind.DATA, flags = Bundle.FLAG_ENCRYPTED or Bundle.FLAG_SEALED_SENDER or Bundle.FLAG_TEST, priority = priority,
             createdAtSec = now, expiresAtSec = now + ttlSec.coerceIn(1, config.maxTtlSec),
             hopLimit = hopLimit.coerceIn(1, config.maxHopLimit),
-            destination = destination, source = self, payload = payload,
+            destination = destination, source = NodeId.ZERO, payload = ByteArray(0),
+            receiptCommit = MessageSeal.commitment(r),
         )
-        val entry = OutboxEntry(bundle, clock.nowMillis(), DeliveryState.CREATED)
+        val bundle = header.withPayload(MessageSeal.seal(crypto, identity, recipient, header.aad(), r, text))
+        val entry = OutboxEntry(bundle, text, clock.nowMillis(), DeliveryState.CREATED)
         outbox[bundle.id] = entry
-        log.event("message_created", "id" to bundle.id.short(), "dest" to destination, "bytes" to payload.size, "priority" to priority)
+        log.event("message_created", "id" to bundle.id.short(), "dest" to destination, "bytes" to text.size, "encrypted_bytes" to bundle.payload.size, "priority" to priority)
         if (!insert(StoredBundle(bundle, bundle.encode(), 0, clock.nowMillis(), Origin.LOCAL))) {
             throw IllegalStateException("Opslag vol: bericht kan niet worden opgeslagen")
         }
@@ -137,17 +197,27 @@ class MeshNode(
     }
 
     private fun deliverToMe(bundle: Bundle, hopCount: Int, fromPeer: NodeId): AcceptResult {
-        markSeen(bundle)
         when (bundle.kind) {
             BundleKind.DATA -> {
-                inbox[bundle.id] = InboxEntry(bundle, clock.nowMillis(), hopCount, fromPeer)
-                log.event("message_delivered_to_me", "id" to bundle.id.short(), "source" to bundle.source, "hops" to hopCount)
-                if (!bundle.source.isZero && !bundle.source.isBroadcast) createReceipt(bundle)
+                val opened = if (bundle.isEncrypted) MessageSeal.open(crypto, identity, bundle.aad(), bundle.payload) else null
+                if (opened == null) {
+                    // Niet te ontsleutelen of handtekening ongeldig: niet tonen, niet bevestigen. Wel onthouden (geen herhaling).
+                    markSeen(bundle)
+                    log.event("message_rejected", "id" to bundle.id.short(), "reason" to if (bundle.isEncrypted) "decrypt_or_signature_failed" else "not_encrypted")
+                    return AcceptResult.INVALID
+                }
+                markSeen(bundle)
+                learnKeys(listOf(opened.sender), directPeer = null)
+                val sender = opened.sender.nodeId
+                inbox[bundle.id] = InboxEntry(bundle, opened.text, sender, clock.nowMillis(), hopCount, fromPeer)
+                log.event("message_delivered_to_me", "id" to bundle.id.short(), "sender" to sender, "hops" to hopCount, "signature" to "ok")
+                createReceipt(bundle, sender, opened.r)
             }
             BundleKind.RECEIPT -> {
+                markSeen(bundle)
                 val ref = bundle.receiptFor()
                 val entry = ref?.let { outbox[it] }
-                if (entry != null && entry.bundle.destination == bundle.source && entry.state != DeliveryState.DELIVERED) {
+                if (entry != null && bundle.confirms(entry.bundle) && entry.state != DeliveryState.DELIVERED) {
                     entry.state = DeliveryState.DELIVERED
                     entry.deliveredAtMs = clock.nowMillis()
                     store.remove(ref)?.let { storedBytes -= it.encoded.size }
@@ -160,13 +230,13 @@ class MeshNode(
         return AcceptResult.ACCEPTED_FOR_ME
     }
 
-    private fun createReceipt(original: Bundle) {
+    private fun createReceipt(original: Bundle, sender: NodeId, r: ByteArray) {
         val now = nowSec()
         val receipt = Bundle(
-            kind = BundleKind.RECEIPT, flags = Bundle.FLAG_TEST, priority = Priority.HIGH,
+            kind = BundleKind.RECEIPT, flags = Bundle.FLAG_SEALED_SENDER or Bundle.FLAG_TEST, priority = Priority.HIGH,
             createdAtSec = now, expiresAtSec = original.expiresAtSec.coerceAtLeast(now + 3600),
-            hopLimit = config.defaultHopLimit, destination = original.source, source = self,
-            payload = original.id.bytes,
+            hopLimit = config.defaultHopLimit, destination = sender, source = NodeId.ZERO,
+            payload = original.id.bytes + r,
         )
         if (insert(StoredBundle(receipt, receipt.encode(), 0, clock.nowMillis(), Origin.RECEIPT_OUT))) {
             log.event("receipt_created", "for" to original.id.short())
@@ -176,22 +246,22 @@ class MeshNode(
     private fun relay(bundle: Bundle, encoded: ByteArray, hopCount: Int, fromPeer: NodeId): AcceptResult {
         if (bundle.kind == BundleKind.RECEIPT && config.purgeOnReceipt) {
             // Relais: een bevestiging voor bericht X maakt eigen kopie van X overbodig.
-            bundle.receiptFor()?.let { ref -> store[ref]?.takeIf { it.origin == Origin.RELAYED }?.let { store.remove(ref); storedBytes -= it.encoded.size; log.event("relay_purged_on_receipt", "id" to ref.short()) } }
+            // Alleen als de bevestiging aantoonbaar echt is (r past bij H(r) in de kop van onze kopie).
+            bundle.receiptFor()?.let { ref -> store[ref]?.takeIf { it.origin == Origin.RELAYED && bundle.confirms(it.bundle) }?.let { store.remove(ref); storedBytes -= it.encoded.size; log.event("relay_purged_on_receipt", "id" to ref.short()) } }
         }
         if (!config.relayEnabled) return AcceptResult.NOT_RELAYING
         if (hopCount >= bundle.hopLimit && !bundle.isBroadcast) return AcceptResult.HOP_LIMIT
-        if (!bundle.source.isZero && !rateAllow(bundle.source)) return AcceptResult.RATE_LIMITED
+        if (!rateAllow(fromPeer)) return AcceptResult.RATE_LIMITED
         val stored = StoredBundle(bundle, encoded, hopCount, clock.nowMillis(), Origin.RELAYED)
         if (!insert(stored)) return AcceptResult.STORE_FULL
-        if (bundle.isBroadcast) inbox[bundle.id] = InboxEntry(bundle, clock.nowMillis(), hopCount, fromPeer)
         return AcceptResult.ACCEPTED_RELAY
     }
 
-    private fun rateAllow(source: NodeId): Boolean {
+    private fun rateAllow(neighbor: NodeId): Boolean {
         val now = clock.nowMillis()
-        val q = relayWindow.getOrPut(source) { ArrayDeque() }
+        val q = relayWindow.getOrPut(neighbor) { ArrayDeque() }
         while (q.isNotEmpty() && now - q.first() > 3_600_000) q.removeFirst()
-        if (q.size >= config.maxRelayPerSourcePerHour) return false
+        if (q.size >= config.maxRelayPerNeighborPerHour) return false
         q.addLast(now)
         return true
     }
@@ -295,20 +365,22 @@ class MeshNode(
         }
         w.u32(outbox.size.toLong())
         for (e in outbox.values) {
-            w.blob16(e.bundle.encode()).i64(e.createdAtMs).u8(e.state.ordinal).i64(e.deliveredAtMs ?: -1)
+            w.blob16(e.bundle.encode()).blob16(e.text).i64(e.createdAtMs).u8(e.state.ordinal).i64(e.deliveredAtMs ?: -1)
             w.u16(e.relays.size); e.relays.forEach { w.bytes(it.bytes) }
         }
         w.u32(inbox.size.toLong())
-        for (e in inbox.values) w.blob16(e.bundle.encode()).i64(e.receivedAtMs).u8(e.hopCount).bytes(e.fromPeer.bytes)
+        for (e in inbox.values) w.blob16(e.bundle.encode()).blob16(e.text).bytes(e.sender.bytes).i64(e.receivedAtMs).u8(e.hopCount).bytes(e.fromPeer.bytes)
         w.u32(seen.size.toLong())
         for ((id, exp) in seen) w.bytes(id.bytes).u32(exp)
+        w.u32(contacts.size.toLong())
+        for (c in contacts.values) { c.keys.write(w); w.u8(if (c.direct) 1 else 0).i64(c.firstSeenMs).i64(c.lastSeenMs) }
         return w.toByteArray()
     }
 
     fun restore(data: ByteArray) {
         val r = ByteReader(data)
-        if (r.u8() != SNAPSHOT_VERSION) throw DecodeException("Onbekende snapshotversie")
-        store.clear(); outbox.clear(); inbox.clear(); seen.clear(); storedBytes = 0
+        if (r.u8() != SNAPSHOT_VERSION) throw DecodeException("Onbekende snapshotversie (oude gegevens van vóór M3 worden niet overgenomen)")
+        store.clear(); outbox.clear(); inbox.clear(); seen.clear(); contacts.clear(); storedBytes = 0
         repeat(r.u32().toInt()) {
             val origin = Origin.entries[r.u8()]
             val hop = r.u8(); val at = r.i64(); val enc = r.blob16()
@@ -317,18 +389,22 @@ class MeshNode(
             store[sb.id] = sb; storedBytes += enc.size
         }
         repeat(r.u32().toInt()) {
-            val b = Bundle.decode(r.blob16()); val at = r.i64(); val st = DeliveryState.entries[r.u8()]; val del = r.i64()
+            val b = Bundle.decode(r.blob16()); val text = r.blob16(); val at = r.i64(); val st = DeliveryState.entries[r.u8()]; val del = r.i64()
             val relays = MutableList(r.u16()) { NodeId(r.bytes(NodeId.SIZE)) }.toMutableSet()
-            outbox[b.id] = OutboxEntry(b, at, st, relays, del.takeIf { it >= 0 })
+            outbox[b.id] = OutboxEntry(b, text, at, st, relays, del.takeIf { it >= 0 })
         }
         repeat(r.u32().toInt()) {
-            val b = Bundle.decode(r.blob16())
-            inbox[b.id] = InboxEntry(b, r.i64(), r.u8(), NodeId(r.bytes(NodeId.SIZE)))
+            val b = Bundle.decode(r.blob16()); val text = r.blob16(); val sender = NodeId(r.bytes(NodeId.SIZE))
+            inbox[b.id] = InboxEntry(b, text, sender, r.i64(), r.u8(), NodeId(r.bytes(NodeId.SIZE)))
         }
         repeat(r.u32().toInt()) { seen[MessageId(r.bytes(MessageId.SIZE))] = r.u32() }
+        repeat(r.u32().toInt()) {
+            val k = KeyRecord.read(r); val direct = r.u8() == 1; val first = r.i64(); val last = r.i64()
+            if (k.isValid(crypto) && k.nodeId != self) contacts[k.nodeId] = Contact(k, direct, first, last)
+        }
         r.expectEnd()
-        log.event("snapshot_restored", "stored" to store.size, "outbox" to outbox.size, "inbox" to inbox.size)
+        log.event("snapshot_restored", "stored" to store.size, "outbox" to outbox.size, "inbox" to inbox.size, "contacts" to contacts.size)
     }
 
-    companion object { const val SNAPSHOT_VERSION = 1 }
+    companion object { const val SNAPSHOT_VERSION = 2 }
 }

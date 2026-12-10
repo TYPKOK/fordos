@@ -79,6 +79,7 @@ class PeerLink(
     private var peerAuthed = false
     private var myAuthSent = false
     private var peerFilter: BloomFilter? = null
+    private var peerKeysOk = false
     private var queue = ArrayDeque<StoredBundle>()
     private val inFlight = HashSet<MessageId>()
     private val peerHas = HashSet<MessageId>()
@@ -128,13 +129,34 @@ class PeerLink(
         when (frame) {
             is Frame.Hello -> onHello(frame)
             is Frame.Auth -> onAuth(frame)
-            is Frame.Inventory -> { peerFilter = frame.filter; log.event("inventory_received", "peer" to peerId, "bloom_bytes" to frame.filter.sizeBytes); startSync() }
+            is Frame.Inventory -> { peerFilter = frame.filter; log.event("inventory_received", "peer" to peerId, "bloom_bytes" to frame.filter.sizeBytes); if (peerKeysOk) startSync() }
             is Frame.BundleTransfer -> onBundle(frame)
             is Frame.BundleAck -> onAck(frame)
+            is Frame.Keys -> onKeys(frame)
             is Frame.Done -> { peerDone = true; checkComplete() }
             is Frame.Close -> { log.event("remote_close", "reason" to CloseReason.of(frame.reason)); finish(CloseReason.REMOTE_CLOSED) }
         }
     }
+
+    private fun onKeys(k: Frame.Keys) {
+        val peer = peerId ?: return
+        // Het eerste record moet bij de geauthenticeerde peer horen; anders klopt er iets niet.
+        val own = k.records.first()
+        val theirNonce = peerHello?.nonce ?: return
+        if (own.nodeId != peer || !own.isValid(node.crypto) ||
+            !node.crypto.verify(own.signPublic, possessionMessage(peer, theirNonce, myNonce), k.proof)) {
+            log.event("keys_proof_failed", "peer" to peer); close(CloseReason.AUTH_FAILED); return
+        }
+        if (peerKeysOk) return
+        peerKeysOk = true
+        val added = node.learnKeys(k.records, directPeer = peer)
+        log.event("keys_received", "peer" to peer, "records" to k.records.size, "new" to added)
+        // Pas bundels uitwisselen als de peer heeft bewezen wie hij is (KEYS) én zijn inventaris stuurde.
+        if (peerFilter != null) startSync()
+    }
+
+    private fun possessionMessage(signer: NodeId, signerNonce: ByteArray, otherNonce: ByteArray) =
+        POP_LABEL + signer.bytes + signerNonce + otherNonce
 
     private fun authMac(fromId: NodeId, toId: NodeId, fromNonce: ByteArray, toNonce: ByteArray): ByteArray {
         val msg = ByteWriter().bytes(AUTH_LABEL).bytes(fromId.bytes).bytes(toId.bytes).bytes(fromNonce).bytes(toNonce).toByteArray()
@@ -165,6 +187,7 @@ class PeerLink(
         state = LinkState.SYNCING
         log.event("link_authenticated", "peer" to h.nodeId, "ms" to (stats.authenticatedAtMs!! - stats.startedAtMs))
         val seed = PlatformCrypto.randomBytes(4).let { (it[0].toInt() shl 24) or ((it[1].toInt() and 0xFF) shl 16) or ((it[2].toInt() and 0xFF) shl 8) or (it[3].toInt() and 0xFF) }
+        send(Frame.Keys(node.keyRecordsToShare().take(Frame.MAX_KEY_RECORDS), node.crypto.sign(node.identity.signPrivate, possessionMessage(node.self, myNonce, h.nonce))))
         send(Frame.Inventory(node.inventory(seed)))
     }
 
@@ -178,7 +201,7 @@ class PeerLink(
     /** Nieuw bericht aangemaakt tijdens een lopende sessie: opnieuw aanbieden. */
     fun refreshOffer() {
         val peer = peerId ?: return
-        if (peerFilter == null || (state != LinkState.SYNCING && state != LinkState.IDLE)) return
+        if (peerFilter == null || !peerKeysOk || (state != LinkState.SYNCING && state != LinkState.IDLE)) return
         val known = queue.map { it.id }.toSet() + inFlight
         val extra = node.offerFor(peer, peerFilter).filter { it.id !in known && it.id !in peerHas }
         if (extra.isEmpty()) return
@@ -282,8 +305,10 @@ class PeerLink(
         fun needsNewSession(current: PeerLink?, channel: Channel, fragment: ByteArray): Boolean =
             isHelloFragment(channel, fragment) && (current == null || current.state == LinkState.CLOSED || current.hasPeerHello)
 
-        const val PROTOCOL_VERSION = 1
+        /** v2 (M3): versleutelde bundels v2 + KEYS-frame. Toestellen met v1 weigeren elkaar (VERSION_MISMATCH). */
+        const val PROTOCOL_VERSION = 2
         const val CAPABILITIES = 0x01 // bit0: BLE
         private val AUTH_LABEL = "FORDOS-AUTH-v1".encodeToByteArray()
+        private val POP_LABEL = "FORDOS-POP-v1".encodeToByteArray()
     }
 }

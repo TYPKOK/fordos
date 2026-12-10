@@ -15,7 +15,7 @@ Toepassing (berichten, bevestigingen)
 ## 2. Bundel
 | Veld | Grootte | Betekenis |
 |---|---|---|
-| version | u8 | 1 |
+| version | u8 | 2 (vanaf M3; v1 wordt niet meer geaccepteerd) |
 | kind | u8 | 0 = DATA, 1 = RECEIPT |
 | flags | u8 | bit0 ENCRYPTED, bit1 SEALED_SENDER (source = nul), bit7 TEST |
 | priority | u8 | 0 HIGH, 1 NORMAL, 2 LOW |
@@ -23,18 +23,27 @@ Toepassing (berichten, bevestigingen)
 | expiresAt | u32 | Unix-seconden |
 | hopLimit | u8 | max. aantal hops |
 | destination | 8 B | NodeId ontvanger; `FF…FF` = broadcast |
-| source | 8 B | NodeId afzender (nul bij sealed sender, vanaf M3) |
+| source | 8 B | altijd nul (sealed sender); de afzender staat ondertekend in de versleutelde inhoud |
+| receiptCommit | 16 B | H(r) = SHA-256(r)[0..16]; nul bij RECEIPT |
 | payloadLen | u16 | ≤ 16 384 (configuratie: 4 096) |
-| payload | n | tekst (M1, alleen testinhoud) of ciphertext (M3) |
+| payload | n | DATA: HPKE-ciphertext (zie §2a); RECEIPT: MessageId (16 B) ‖ r (16 B) |
 
-- Kop = 31 bytes. **MessageId** = eerste 16 bytes van SHA-256 over de volledige gecodeerde bundel.
+- Kop = 47 bytes. **MessageId** = eerste 16 bytes van SHA-256 over de volledige gecodeerde bundel.
 - Het **hop-aantal** is veranderlijk en zit daarom níet in de bundel maar in het BUNDLE-frame.
-- **RECEIPT**: `destination` = oorspronkelijke afzender, `payload[0..16]` = MessageId van het bevestigde bericht.
+- **RECEIPT**: `destination` = oorspronkelijke afzender, `payload` = MessageId ‖ r. Geldig alleen als H(r) gelijk is aan `receiptCommit` van het origineel; dat kan iedereen met een kopie controleren.
+
+### 2a. Versleutelde inhoud (M3)
+- **HPKE** RFC 9180 base mode, DHKEM(X25519, HKDF-SHA256) / HKDF-SHA256 / ChaCha20-Poly1305, naar de X25519-sleutel van de ontvanger.
+  `info` = "FORDOS-HPKE-v2", **AAD = de kop zonder payloadLen** (45 bytes). `payload` = enc (32 B) ‖ ciphertext.
+- Binnenin: sleutelrecord afzender (128 B: Ed25519-pub ‖ X25519-pub ‖ handtekening) ‖ r (16 B) ‖ Ed25519-handtekening (64 B) ‖ tekst.
+  De handtekening dekt "FORDOS-MSG-v2" ‖ AAD ‖ r ‖ tekst.
+- Overhead: 256 bytes per bericht.
+- **NodeId** = SHA-256(Ed25519-publieke sleutel)[0..8] (zelfcertificerend).
+- Samenwerking BouncyCastle ↔ CryptoKit: `testdata/crypto-interop.json` + `scripts/crypto-interop.swift` (CI, macOS).
 
 ### Afleverstatussen (alleen bij afzender)
 `Aangemaakt → Lokaal opgeslagen → Overgedragen aan relais → Ontvangen door eindontvanger` of `→ Verlopen`.
-"Ontvangen door eindontvanger" uitsluitend na een RECEIPT met `source == destination` van het origineel
-(M3: bovendien cryptografisch bewezen, zie SECURITY_MODEL.md §5).
+"Ontvangen door eindontvanger" uitsluitend na een geldige RECEIPT (r past bij H(r), zie SECURITY_MODEL.md §5).
 
 ## 3. Bluetooth LE GATT-profiel
 Service `F0D10001-0B5E-4A6C-9E7A-3C1D2B4F5A60` (primary). Alleen deze UUID wordt geadverteerd; geen naam of ID.
@@ -42,7 +51,7 @@ Service `F0D10001-0B5E-4A6C-9E7A-3C1D2B4F5A60` (primary). Alleen deze UUID wordt
 | Characteristic | UUID-prefix | Eigenschappen | Inhoud |
 |---|---|---|---|
 | PROTOCOL_INFO | `F0D10002-…` | read | version u8, NodeId 8 B, capabilities u8, platform u8 (1 iOS, 2 Android) |
-| HANDSHAKE | `F0D10003-…` | write, notify | fragmenten van HELLO / AUTH / CLOSE |
+| HANDSHAKE | `F0D10003-…` | write, notify | fragmenten van HELLO / AUTH / KEYS / CLOSE |
 | INVENTORY | `F0D10004-…` | write, notify | fragmenten van INVENTORY |
 | DATA | `F0D10005-…` | write, notify | fragmenten van BUNDLE |
 | ACK | `F0D10006-…` | write, notify | fragmenten van BUNDLE_ACK / DONE |
@@ -63,9 +72,12 @@ DATA, ACK, INVENTORY, HANDSHAKE; het laatste abonnement is voor de peripheral he
 | 0x05 | BUNDLE_ACK | MessageId 16 B, resultaat u8 (§6) |
 | 0x06 | DONE | aantal aangeboden u16 |
 | 0x07 | CLOSE | reden u8 |
+| 0x08 | KEYS | bewijs 64 B, aantal u8 (1–32), sleutelrecords à 128 B. Eerste record = eigen sleutels. Bewijs = Ed25519 over "FORDOS-POP-v1" ‖ eigenId ‖ eigenNonce ‖ peerNonce (bezit van de geheime sleutel) |
+
+Protocolversie in HELLO = **2** (M3). Toestellen met versie 1 weigeren elkaar (VERSION_MISMATCH).
 
 **Verloop:** beide zenden HELLO → elk antwoordt met AUTH over beide nonces (replay van een oude handshake faalt) →
-na geldige AUTH: INVENTORY → elk zendt bundels die niet in het filter van de ander staan, in volgorde
+na geldige AUTH: KEYS + INVENTORY; bundels pas na een geldig KEYS-bewijs → elk zendt bundels die niet in het filter van de ander staan, in volgorde
 (bestemming = peer) › prioriteit › leeftijd, met maximaal 4 onbevestigd → DONE ⇄ DONE.
 Vóór geldige AUTH worden alleen HELLO/AUTH/CLOSE geaccepteerd. Ontvangt een eindontvanger een bericht, dan
 wordt de RECEIPT nog in dezelfde ontmoeting aangeboden.

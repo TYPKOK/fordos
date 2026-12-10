@@ -11,6 +11,8 @@ Gecontroleerd op 9 december 2026 via de genoemde bronnen. **Geen juridisch advie
 | Gradle (wrapper) | 8.14.3 | Apache-2.0 | ja | gradle.org |
 | Apple Core Bluetooth, SwiftUI, CommonCrypto | iOS SDK | Apple SDK-licentie | ja, binnen Apple-voorwaarden | developer.apple.com |
 | XcodeGen (alleen ontwikkeltool) | — | MIT | ja | github.com/yonaskolb/XcodeGen |
+| Bouncy Castle (bcprov-jdk18on) | 1.79 | Bouncy Castle-licentie (MIT-stijl) | ja | bouncycastle.org/licence.html — crypto JVM/Android (M3) |
+| Apple CryptoKit | iOS SDK (iOS 17+) | Apple SDK-licentie | ja, binnen Apple-voorwaarden | crypto iOS (M3) |
 
 ## Gepland / onderzocht
 | Component | Licentie | Commercieel gebruik | Opmerking |
@@ -18,8 +20,7 @@ Gecontroleerd op 9 december 2026 via de genoemde bronnen. **Geen juridisch advie
 | Meshtastic firmware, apps, **protobufs** | **GPL-3.0(-only)** | ja, maar afgeleid werk moet onder GPL-3.0 met broncode | Officieel: "All commercial use must comply with the terms of the GPLv3" (meshtastic.org/docs/legal). Of een app die alleen de protobufs gebruikt een afgeleid werk is: **juridisch open punt**. Merknaam "Meshtastic" heeft eigen richtlijnen. |
 | MeshCore (alternatieve LoRa-firmware) | MIT (te verifiëren) | ja | Alternatief als GPL bezwaarlijk is; functionaliteit niet geverifieerd |
 | Bitchat (iOS/Android) | Unlicense / publiek domein (volgens repository, te verifiëren in LICENSE-bestand) | ja | Alleen als referentie gebruikt; geen code overgenomen |
-| Google Tink | Apache-2.0 | ja | crypto Android (M3) |
-| Apple CryptoKit | Apple SDK | ja | crypto iOS (M3) |
+| Google Tink | Apache-2.0 | ja | overwogen voor Android-crypto; vervangen door Bouncy Castle (zie SECURITY_MODEL §3) |
 | SQLDelight | Apache-2.0 | ja | database (M2) |
 | Google LiteRT-LM | Apache-2.0 | ja | AI-runtime (M6) |
 | llama.cpp | MIT | ja | AI-runtime (M6) |

@@ -57,6 +57,8 @@ final class MeshController: NSObject, ObservableObject {
     @Published var inbox: [MessageItem] = []
     @Published var queueItems: [MessageItem] = []
     @Published var log: [String] = []
+    @Published var contacts: [ContactItem] = []
+    @Published var fingerprint = ""
 
     /// Bijv. "0.1.0 (13)": zelfde notatie als TestFlight, zodat testresultaten aan een build te koppelen zijn.
     static let appVersion: String = {
@@ -68,12 +70,16 @@ final class MeshController: NSObject, ObservableObject {
 
     override init() {
         super.init()
-        let id = defaults.string(forKey: "node_id")
         let key = defaults.string(forKey: "network_key") ?? Self.defaultNetworkKey
         let relay = defaults.object(forKey: "relay") as? Bool ?? true
         queue.sync {
-            engine = FordosEngine(nodeIdHex: id, networkKey: key, relayEnabled: relay)
-            defaults.set(engine.nodeIdHex, forKey: "node_id")
+            // M3: identiteit = sleutelpaar in de Keychain; het apparaat-ID volgt uit de publieke sleutel.
+            engine = FordosEngine(identity: IdentityStore.load(), cryptoProvider: CryptoKitProvider(), networkKey: key, relayEnabled: relay)
+            if engine.isNewIdentity {
+                let ok = IdentityStore.save(engine.identityData())
+                engine.event(type: "identity_created", detail: "keychain=\(ok ? "ok" : "MISLUKT") fingerprint=\(engine.fingerprint)")
+            }
+            defaults.removeObject(forKey: "node_id") // ID van vóór M3 (willekeurig) is vervallen
             if let data = try? Data(contentsOf: snapshotURL) {
                 if let err = engine.restore(data: data) { engine.event(type: "snapshot_restore_failed", detail: err) }
             }
@@ -189,7 +195,7 @@ final class MeshController: NSObject, ObservableObject {
     fileprivate func publish() {
         let c = engine.counters()
         let out = engine.outbox(), inb = engine.inbox(), q = engine.queue(), l = engine.recentLog(max: 200)
-        let id = engine.nodeIdHex, relay = engine.relayEnabled
+        let id = engine.nodeIdHex, relay = engine.relayEnabled, cts = engine.contacts(), fp = engine.fingerprint
         let state: String
         switch central?.state {
         case .poweredOn?: state = running ? "aan · mesh actief" : "aan · mesh gestopt"
@@ -201,6 +207,7 @@ final class MeshController: NSObject, ObservableObject {
         DispatchQueue.main.async {
             self.counters = c; self.outbox = out; self.inbox = inb; self.queueItems = q; self.log = l
             self.nodeId = id; self.relayEnabled = relay; self.bluetoothState = state
+            self.contacts = cts; self.fingerprint = fp
         }
     }
 

@@ -8,8 +8,11 @@ class TestClock(var now: Long = 1_800_000_000_000L) : Clock {
 
 val TEST_NET_KEY = "fordos-testnet-sleutel-0001".encodeToByteArray()
 
-class SimDevice(val name: String, val clock: TestClock, config: MeshConfig = MeshConfig(), id: NodeId = NodeId.random()) {
-    val node = MeshNode(id, config, clock)
+/** Cryptografie voor tests: BouncyCastle op de JVM (zie jvmTest). */
+expect fun testCrypto(): E2eCrypto
+
+class SimDevice(val name: String, val clock: TestClock, config: MeshConfig = MeshConfig(), identity: Identity = Identity.generate(testCrypto())) {
+    val node = MeshNode(identity, testCrypto(), config, clock)
     val registry = SessionRegistry(id)
     val id get() = node.self
 }
@@ -46,8 +49,14 @@ fun encounter(
     return EncounterResult(la, lb, count)
 }
 
-fun SimDevice.send(to: SimDevice, text: String, ttlSec: Long = 3600, hopLimit: Int = 8, priority: Priority = Priority.NORMAL) =
-    node.createMessage(to.id, text.encodeToByteArray(), priority, ttlSec, hopLimit)
+/** Zoals het uitwisselen van sleutels bij een eerdere ontmoeting (of later: QR-code scannen). */
+fun SimDevice.knows(other: SimDevice) { node.learnKeys(listOf(other.node.ownKeys), directPeer = null) }
+
+/** Stuurt een bericht; de afzender kent de sleutels van de ontvanger (gesimuleerde eerdere ontmoeting). */
+fun SimDevice.send(to: SimDevice, text: String, ttlSec: Long = 3600, hopLimit: Int = 8, priority: Priority = Priority.NORMAL): Bundle {
+    knows(to)
+    return node.createMessage(to.id, text.encodeToByteArray(), priority, ttlSec, hopLimit)
+}
 
 fun SimDevice.state(b: Bundle) = node.outbox().first { it.bundle.id == b.id }.state
-fun SimDevice.inboxTexts() = node.inbox().map { it.bundle.payload.decodeToString() }
+fun SimDevice.inboxTexts() = node.inbox().map { it.text.decodeToString() }

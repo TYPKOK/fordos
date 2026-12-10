@@ -8,7 +8,7 @@ bijgewerkte documenten, en een korte lijst "wat nu op echte toestellen getest mo
 | **M0 Onderzoek** | haalbaarheid, architectuur, ADR's, hardware, licenties, risico's, testplan | ✅ eerste versie | review + antwoorden op vragen |
 | **M1 Directe Bluetooth** | kern + Android-app + iOS-code; directe uitwisseling; cross-platform | 🟡 software klaar; hardware-test open | Android-toestellen; Mac voor iOS |
 | **M2 Mesh & store-and-forward** | SQLite-opslag, automatische overdracht op achtergrond, start bij opstarten (Android), testvectoren JSON, meetscenario's B/C/D in de app | ⏳ kern al grotendeels klaar | ≥ 4 toestellen voor tests |
-| **M3 Beveiliging** | identiteit, QR-contactverificatie, HPKE + Ed25519, onvervalsbare bevestigingen, versleutelde opslag | ⏳ ontwerp klaar | — |
+| **M3 Beveiliging** | identiteit, QR-contactverificatie, HPKE + Ed25519, onvervalsbare bevestigingen, versleutelde opslag | 🟡 kern gebouwd (identiteit, HPKE + Ed25519, sealed sender, bewijsbare bevestigingen, sleuteluitwisseling, sleutels in Keychain/Keystore); open: QR, versleutelde opslag eigen berichten, hardwaretest, security review | 48/48 tests [S], RFC-vectoren |
 | **M4 LoRa** | Meshtastic BLE-koppeling, status, testbericht, LoRa Lab | ⏳ | **toestemming hardware-aankoop (± €160–205)** |
 | **M5 Hybride** | compact LoRa-profiel, transportkeuze, zendtijdbudget | ⏳ | LoRa-hardware |
 | **M6 Offline AI** (parallel) | runtime + model, huishoudprofiel, kennisbank, metingen | ⏳ | rekenregels/bronnen goedkeuren |

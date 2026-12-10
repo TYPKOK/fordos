@@ -38,6 +38,7 @@ class CodecTest {
             Frame.BundleAck(id, AcceptResult.ACCEPTED_RELAY),
             Frame.Done(5),
             Frame.Close(2),
+            Frame.Keys(listOf(KeyRecord(ByteArray(32) { 1 }, ByteArray(32) { 2 }, ByteArray(64) { 3 })), ByteArray(64) { 4 }),
         )
         for (f in frames) assertContentEquals(f.encode(), Frame.decode(f.encode()).encode())
     }

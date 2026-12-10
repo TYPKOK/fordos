@@ -27,8 +27,12 @@ data class PeerView(
 
 data class MessageView(val id: String, val peer: String, val text: String, val state: String, val expires: String, val hops: Int?, val priority: String)
 
+data class ContactView(val nodeId: String, val direct: Boolean, val fingerprint: String)
+
 data class UiState(
     val nodeId: String = "",
+    val fingerprint: String = "",
+    val contacts: List<ContactView> = emptyList(),
     val os: String = "",
     val bluetooth: String = "onbekend",
     val meshRunning: Boolean = false,
@@ -52,15 +56,19 @@ class FordosRuntime(val context: Context) {
     private val prefs = context.getSharedPreferences("fordos", Context.MODE_PRIVATE)
     val log = DiagnosticsLog(clock, capacity = 20_000)
 
-    val nodeId: NodeId = prefs.getString("node_id", null)?.let { NodeId.fromHex(it) }
-        ?: NodeId.random().also { prefs.edit().putString("node_id", it.toString()).apply() }
+    val crypto: E2eCrypto = BcCrypto()
+    private val identityStore = IdentityStore(prefs)
+    /** M3: sleutelpaar (Keystore-beveiligd); het apparaat-ID volgt uit de publieke sleutel. */
+    val identity: Identity = identityStore.load()?.let { runCatching { Identity.decode(it, crypto) }.getOrNull() }
+        ?: Identity.generate(crypto).also { val ok = identityStore.save(it.encode()); log.event("identity_created", "stored" to ok); prefs.edit().remove("node_id").apply() }
+    val nodeId: NodeId = identity.nodeId
 
     /** Testnetwerksleutel: alleen apparaten met dezelfde sleutel nemen deel (zie SECURITY_MODEL.md). */
     var networkKey: String
         get() = prefs.getString("network_key", DEFAULT_TEST_NETWORK_KEY)!!
         set(v) { prefs.edit().putString("network_key", v).apply() }
 
-    @Volatile var node: MeshNode = MeshNode(nodeId, MeshConfig(relayEnabled = prefs.getBoolean("relay", true)), clock, log)
+    @Volatile var node: MeshNode = MeshNode(identity, crypto, MeshConfig(relayEnabled = prefs.getBoolean("relay", true)), clock, log)
         private set
     val registry = SessionRegistry(nodeId)
     val peers = LinkedHashMap<String, PeerView>()
@@ -112,7 +120,7 @@ class FordosRuntime(val context: Context) {
     fun setRelayEnabled(enabled: Boolean) = post {
         prefs.edit().putBoolean("relay", enabled).apply()
         val snap = node.snapshot()
-        node = MeshNode(nodeId, node.config.copy(relayEnabled = enabled), clock, log).also { it.restore(snap); it.onChange = { scheduleSave(); publish() } }
+        node = MeshNode(identity, crypto, node.config.copy(relayEnabled = enabled), clock, log).also { it.restore(snap); it.onChange = { scheduleSave(); publish() } }
         log.event("relay_mode", "enabled" to enabled)
         publish()
     }
@@ -140,7 +148,6 @@ class FordosRuntime(val context: Context) {
         val n = node
         val fmt = SimpleDateFormat("dd-MM HH:mm", Locale("nl", "NL"))
         fun exp(b: Bundle) = fmt.format(Date(b.expiresAtSec * 1000))
-        fun text(b: Bundle) = if (b.kind == BundleKind.RECEIPT) "[ontvangstbevestiging]" else b.payload.decodeToString()
         _state.value = UiState(
             nodeId = nodeId.toString(),
             os = "Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}",
@@ -150,9 +157,11 @@ class FordosRuntime(val context: Context) {
             online = isOnline(),
             counters = n.counters(),
             peers = peers.values.sortedByDescending { it.lastSeenMs },
-            outbox = n.outbox().reversed().map { MessageView(it.bundle.id.short(), it.bundle.destination.toString(), text(it.bundle), it.state.label + it.relays.count { r -> r != it.bundle.destination }.let { n -> if (n > 0) " ($n relais)" else "" }, exp(it.bundle), null, it.bundle.priority.name) },
-            inbox = n.inbox().reversed().map { MessageView(it.bundle.id.short(), it.bundle.source.toString(), text(it.bundle), "Ontvangen", exp(it.bundle), it.hopCount, it.bundle.priority.name) },
-            queue = n.queue().map { MessageView(it.id.short(), it.bundle.destination.toString(), it.origin.name, "${it.handedTo.size}× overgedragen", exp(it.bundle), it.hopCount, it.bundle.priority.name) },
+            fingerprint = n.ownKeys.fingerprint(),
+            contacts = n.contacts().sortedByDescending { it.lastSeenMs }.map { ContactView(it.nodeId.toString(), it.direct, it.keys.fingerprint()) },
+            outbox = n.outbox().reversed().map { MessageView(it.bundle.id.short(), it.bundle.destination.toString(), it.text.decodeToString(), it.state.label + it.relays.count { r -> r != it.bundle.destination }.let { n -> if (n > 0) " ($n relais)" else "" }, exp(it.bundle), null, it.bundle.priority.name) },
+            inbox = n.inbox().reversed().map { MessageView(it.bundle.id.short(), it.sender.toString(), it.text.decodeToString(), "Ontvangen · handtekening geldig", exp(it.bundle), it.hopCount, it.bundle.priority.name) },
+            queue = n.queue().map { MessageView(it.id.short(), it.bundle.destination.toString(), if (it.bundle.kind == BundleKind.RECEIPT) "${it.origin.name} · bevestiging" else "${it.origin.name} · versleuteld (${it.bundle.payload.size} B)", "${it.handedTo.size}× overgedragen", exp(it.bundle), it.hopCount, it.bundle.priority.name) },
             log = log.snapshot().takeLast(200).reversed().map { e -> "${SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT).format(Date(e.timeMillis))} ${e.type} ${e.fields.entries.joinToString(" ") { "${it.key}=${it.value}" }}" },
         )
     }
@@ -168,4 +177,4 @@ class FordosRuntime(val context: Context) {
     }
 }
 
-object BuildConfigInfo { const val VERSION = "0.1.0-m1" }
+object BuildConfigInfo { const val VERSION = "0.2.0-m3" }

@@ -24,15 +24,57 @@ fun NSData.toByteArray(): ByteArray {
 
 class MessageItem(val messageId: String, val peer: String, val text: String, val state: String, val expiresAtSec: Long, val hops: Int, val priority: String)
 
+class ContactItem(val nodeId: String, val direct: Boolean, val fingerprint: String)
+
+/**
+ * Cryptografie geleverd door Swift (Apple CryptoKit), zie iosApp/Fordos/CryptoKitProvider.swift.
+ * Kotlin/Native kan CryptoKit niet rechtstreeks aanroepen; daarom deze smalle brug.
+ */
+interface IosCrypto {
+    fun generateSigningKey(): NSData
+    fun signingPublic(privateKey: NSData): NSData?
+    fun generateAgreementKey(): NSData
+    fun agreementPublic(privateKey: NSData): NSData?
+    fun sign(privateKey: NSData, message: NSData): NSData?
+    fun verify(publicKey: NSData, message: NSData, signature: NSData): Boolean
+    fun hpkeSeal(recipientPublic: NSData, info: NSData, aad: NSData, plaintext: NSData): NSData?
+    fun hpkeOpen(recipientPrivate: NSData, info: NSData, aad: NSData, sealed: NSData): NSData?
+}
+
+private class IosE2eCrypto(private val p: IosCrypto) : E2eCrypto {
+    private fun NSData?.req(what: String) = this?.toByteArray() ?: throw IllegalStateException("CryptoKit: $what mislukt")
+    override fun newSigningKey() = p.generateSigningKey().toByteArray()
+    override fun signingPublic(privateKey: ByteArray) = p.signingPublic(privateKey.toNSData()).req("publieke sleutel")
+    override fun newAgreementKey() = p.generateAgreementKey().toByteArray()
+    override fun agreementPublic(privateKey: ByteArray) = p.agreementPublic(privateKey.toNSData()).req("publieke sleutel")
+    override fun sign(privateKey: ByteArray, message: ByteArray) = p.sign(privateKey.toNSData(), message.toNSData()).req("ondertekenen")
+    override fun verify(publicKey: ByteArray, message: ByteArray, signature: ByteArray) = p.verify(publicKey.toNSData(), message.toNSData(), signature.toNSData())
+    override fun hpkeSeal(recipientPublic: ByteArray, info: ByteArray, aad: ByteArray, plaintext: ByteArray) =
+        p.hpkeSeal(recipientPublic.toNSData(), info.toNSData(), aad.toNSData(), plaintext.toNSData()).req("versleutelen")
+    override fun hpkeOpen(recipientPrivate: ByteArray, info: ByteArray, aad: ByteArray, sealed: ByteArray) =
+        p.hpkeOpen(recipientPrivate.toNSData(), info.toNSData(), aad.toNSData(), sealed.toNSData())?.toByteArray()
+}
+
 class CounterSnapshot(val stored: Int, val relayed: Int, val created: Int, val handedOver: Int, val delivered: Int, val expired: Int, val inbox: Int)
 
 /** Swift-vriendelijke toegang tot de gedeelde kern. Alleen aanroepen vanaf één seriële DispatchQueue. */
-class FordosEngine(nodeIdHex: String?, private val networkKey: String, relayEnabled: Boolean) {
+/**
+ * [identity]: eerder opgeslagen sleutelmateriaal (uit de Keychain), of null voor een nieuwe identiteit.
+ * Na aanmaken moet Swift [identityData] opslaan (Keychain) als [isNewIdentity] waar is.
+ */
+class FordosEngine(identity: NSData?, cryptoProvider: IosCrypto, private val networkKey: String, relayEnabled: Boolean) {
     private val clock = Clock { (NSDate().timeIntervalSince1970 * 1000).toLong() }
     val log = DiagnosticsLog(clock, 20_000)
-    val nodeId: NodeId = nodeIdHex?.let { NodeId.fromHex(it) } ?: NodeId.random()
-    var node = MeshNode(nodeId, MeshConfig(relayEnabled = relayEnabled), clock, log)
+    private val crypto: E2eCrypto = IosE2eCrypto(cryptoProvider)
+    private val id: Identity = identity?.let { runCatching { Identity.decode(it.toByteArray(), crypto) }.getOrNull() } ?: Identity.generate(crypto)
+    val isNewIdentity: Boolean = identity == null || !id.encode().contentEquals(identity.toByteArray())
+    val nodeId: NodeId = id.nodeId
+    var node = MeshNode(id, crypto, MeshConfig(relayEnabled = relayEnabled), clock, log)
         private set
+
+    fun identityData(): NSData = id.encode().toNSData()
+    val fingerprint: String get() = node.ownKeys.fingerprint()
+    fun contacts(): List<ContactItem> = node.contacts().sortedByDescending { it.lastSeenMs }.map { ContactItem(it.nodeId.toString(), it.direct, it.keys.fingerprint()) }
     private val registry = SessionRegistry(nodeId)
 
     val nodeIdHex: String get() = nodeId.toString()
@@ -42,7 +84,7 @@ class FordosEngine(nodeIdHex: String?, private val networkKey: String, relayEnab
 
     fun setRelay(enabled: Boolean) {
         val snap = node.snapshot(); val cb = node.onChange
-        node = MeshNode(nodeId, node.config.copy(relayEnabled = enabled), clock, log).also { it.restore(snap); it.onChange = cb }
+        node = MeshNode(id, crypto, node.config.copy(relayEnabled = enabled), clock, log).also { it.restore(snap); it.onChange = cb }
     }
 
     fun restore(data: NSData): String? = try { node.restore(data.toByteArray()); null } catch (e: Exception) { e.message }
@@ -64,16 +106,14 @@ class FordosEngine(nodeIdHex: String?, private val networkKey: String, relayEnab
 
     fun counters(): CounterSnapshot = node.counters().let { CounterSnapshot(it.stored, it.relayed, it.created, it.handedOver, it.delivered, it.expired, it.inbox) }
 
-    private fun text(b: Bundle) = if (b.kind == BundleKind.RECEIPT) "[ontvangstbevestiging]" else b.payload.decodeToString()
-
     fun outbox(): List<MessageItem> = node.outbox().reversed().map {
-        MessageItem(it.bundle.id.short(), it.bundle.destination.toString(), text(it.bundle), it.state.label + it.relays.count { r -> r != it.bundle.destination }.let { n -> if (n > 0) " ($n relais)" else "" }, it.bundle.expiresAtSec, -1, it.bundle.priority.name)
+        MessageItem(it.bundle.id.short(), it.bundle.destination.toString(), it.text.decodeToString(), it.state.label + it.relays.count { r -> r != it.bundle.destination }.let { n -> if (n > 0) " ($n relais)" else "" }, it.bundle.expiresAtSec, -1, it.bundle.priority.name)
     }
     fun inbox(): List<MessageItem> = node.inbox().reversed().map {
-        MessageItem(it.bundle.id.short(), it.bundle.source.toString(), text(it.bundle), "Ontvangen", it.bundle.expiresAtSec, it.hopCount, it.bundle.priority.name)
+        MessageItem(it.bundle.id.short(), it.sender.toString(), it.text.decodeToString(), "Ontvangen · handtekening geldig · versleuteld verzonden", it.bundle.expiresAtSec, it.hopCount, it.bundle.priority.name)
     }
     fun queue(): List<MessageItem> = node.queue().map {
-        MessageItem(it.id.short(), it.bundle.destination.toString(), it.origin.name, "${it.handedTo.size}× overgedragen", it.bundle.expiresAtSec, it.hopCount, it.bundle.priority.name)
+        MessageItem(it.id.short(), it.bundle.destination.toString(), if (it.bundle.kind == BundleKind.RECEIPT) "${it.origin.name} · bevestiging" else "${it.origin.name} · versleuteld (${it.bundle.payload.size} B)", "${it.handedTo.size}× overgedragen", it.bundle.expiresAtSec, it.hopCount, it.bundle.priority.name)
     }
     fun recentLog(max: Int): List<String> = log.snapshot().takeLast(max).reversed().map { e -> "${e.timeMillis} ${e.type} " + e.fields.entries.joinToString(" ") { "${it.key}=${it.value}" } }
     fun logCsv() = log.toCsv()

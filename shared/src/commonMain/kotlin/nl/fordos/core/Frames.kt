@@ -60,6 +60,16 @@ sealed class Frame(val type: Int, val channel: Channel) {
         override fun body(w: ByteWriter) { w.u16(offered.coerceAtMost(0xFFFF)) }
     }
 
+    /**
+     * Publieke sleutels (M3): eigen record eerst, daarna doorgegeven contacten. Elk record is zelf ondertekend.
+     * [proof]: Ed25519-handtekening over beide sessie-nonces met de eigen sleutel — bewijst dat de afzender
+     * de geheime sleutel bezit (anders zou iemand andermans openbare record kunnen naspelen).
+     */
+    class Keys(val records: List<KeyRecord>, val proof: ByteArray) : Frame(T_KEYS, Channel.HANDSHAKE) {
+        init { require(records.size in 1..MAX_KEY_RECORDS && proof.size == E2eCrypto.SIGNATURE_SIZE) }
+        override fun body(w: ByteWriter) { w.bytes(proof).u8(records.size); records.forEach { it.write(w) } }
+    }
+
     /** Sessie wordt afgebroken, met reden (diagnostiek). */
     class Close(val reason: Int) : Frame(T_CLOSE, Channel.HANDSHAKE) {
         override fun body(w: ByteWriter) { w.u8(reason) }
@@ -73,6 +83,8 @@ sealed class Frame(val type: Int, val channel: Channel) {
         const val T_BUNDLE_ACK = 0x05
         const val T_DONE = 0x06
         const val T_CLOSE = 0x07
+        const val T_KEYS = 0x08
+        const val MAX_KEY_RECORDS = 32
         const val NONCE_SIZE = 16
         const val MAC_SIZE = 16
 
@@ -86,6 +98,7 @@ sealed class Frame(val type: Int, val channel: Channel) {
                 T_BUNDLE_ACK -> BundleAck(MessageId(r.bytes(MessageId.SIZE)), AcceptResult.of(r.u8()))
                 T_DONE -> Done(r.u16())
                 T_CLOSE -> Close(r.u8())
+                T_KEYS -> { val proof = r.bytes(E2eCrypto.SIGNATURE_SIZE); val n = r.u8(); if (n !in 1..MAX_KEY_RECORDS) throw DecodeException("Ongeldig aantal sleutels $n"); Keys(List(n) { KeyRecord.read(r) }, proof) }
                 else -> throw DecodeException("Onbekend frametype $t")
             }
             r.expectEnd()

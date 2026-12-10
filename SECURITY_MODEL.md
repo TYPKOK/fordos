@@ -1,7 +1,7 @@
 # FORDOS PoC — Beveiligingsmodel
 
 > **Niet productiegeschikt.** Geen onafhankelijke beveiligingsreview uitgevoerd. Alleen fictieve gegevens gebruiken.
-> Status: §2 (netwerkdeelname) en de integriteits-/limietcontroles zijn **gebouwd**; end-to-end-versleuteling (§3–§6) is **ontwerp voor Milestone 3**.
+> Status (10-12-2026): §2 (netwerkdeelname), integriteits-/limietcontroles én **M3: identiteit, end-to-end-versleuteling, sealed sender en onvervalsbare bevestigingen zijn gebouwd** (kern + iOS + Android) en getest in simulatie en tegen officiële testvectoren. **Nog niet gebouwd:** QR-contactverificatie (§7), versleutelde opslag van eigen berichten met een Keychain-/Keystore-sleutel (§8). Nog niet op hardware getest met versleuteling.
 
 ## 1. Doelen
 - Privéberichten alleen leesbaar voor de eindontvanger; tussenstations zien alleen wat nodig is om door te geven.
@@ -13,15 +13,26 @@
 ## 2. Deelname aan het testnetwerk (gebouwd)
 - Gedeelde testnetwerksleutel (PSK), per installatie instelbaar. Handshake: beide kanten bewijzen kennis van de sleutel via
   HMAC-SHA256 over **beide** verse nonces en beide ID's → een opgenomen handshake kan niet worden hergebruikt [S: `replayedHandshakeRejected`].
-- Beperking: wie de sleutel kent, kan deelnemen en zich als willekeurige NodeId voordoen. Dit is *lidmaatschap*, geen *identiteit*. M3 voegt identiteit toe.
+- Beperking: wie de sleutel kent, kan deelnemen. Dit is *lidmaatschap*, geen *identiteit*.
+- **M3 (gebouwd):** na AUTH stuurt elk toestel een KEYS-frame met zijn sleutels én een handtekening over beide sessie-nonces
+  (bewijs van bezit van de geheime sleutel). Pas daarna worden bundels uitgewisseld. Zich voordoen als een ander toestel vereist
+  dus diens geheime sleutel [S: `keysFrameWithoutProofOfPossessionRejected`].
 
 ## 3. Identiteit en sleutels (M3)
 | Onderdeel | Keuze | Bibliotheek |
 |---|---|---|
-| Ondertekening | Ed25519 | iOS CryptoKit `Curve25519.Signing`; Android Tink / platform (API 33+) |
-| Sleutelovereenkomst | X25519 | CryptoKit `Curve25519.KeyAgreement`; Tink |
+| Ondertekening | Ed25519 | iOS CryptoKit `Curve25519.Signing`; Android/JVM **BouncyCastle** |
+| Sleutelovereenkomst | X25519 | CryptoKit `Curve25519.KeyAgreement`; BouncyCastle |
 | NodeId | eerste 8 bytes SHA-256(Ed25519-publieke sleutel) | — |
-| Opslag privésleutels | iOS Keychain (`AfterFirstUnlockThisDeviceOnly`); Android: versleuteld met een niet-exporteerbare AES-sleutel in Android Keystore (StrongBox waar beschikbaar) | platform |
+| Opslag privésleutels | iOS Keychain (`AfterFirstUnlockThisDeviceOnly`, niet in back-up); Android: AES-GCM met een niet-exporteerbare sleutel in de Android Keystore | platform |
+
+**Afwijking van ADR-0005:** op Android/JVM BouncyCastle in plaats van Tink. Reden: Tink's openbare HPKE-API ondersteunt geen AAD
+(alleen `contextInfo`), en één bibliotheek voor JVM-tests én Android houdt de gedeelde kern eenvoudig. Juistheid aangetoond met
+RFC 9180 (bijlage A.2.1) en RFC 8032 (TEST 1) [S: `CryptoVectorTest`]; samenwerking met CryptoKit in CI (`scripts/crypto-interop.swift`).
+
+**Sleutels leren (gebouwd):** bij elke ontmoeting worden het eigen sleutelrecord en tot 20 recent geziene contacten gedeeld.
+Records zijn zelfondertekend en de NodeId volgt uit de sleutel, dus een tussenstation kan geen andere sleutel onder een bekende
+NodeId schuiven (behalve met een 64-bit-botsing, zie THREAT_MODEL). Contacten zijn "zelf ontmoet" of "via anderen".
 
 Waarom niet direct in Secure Enclave/StrongBox? Die ondersteunen P-256, geen Curve25519, en HPKE-ontsleuteling vereist de ruwe sleutel in de bibliotheek.
 Alternatief (P-256 volledig in hardware) is uitgewerkt in [ADR-0005](docs/adr/0005-cryptografie.md) als open punt voor de security review.
@@ -32,24 +43,25 @@ Alternatief (P-256 volledig in hardware) is uitgewerkt in [ADR-0005](docs/adr/00
 - **AAD** = de onveranderlijke bundelkop → wie bestemming, vervaltijd of prioriteit wijzigt, breekt de ontsleuteling.
 - **Binnenin** (alleen voor ontvanger zichtbaar): afzender-publieke sleutel, Ed25519-handtekening over (ontvanger-ID ‖ hash(kop) ‖ inhoud), inhoud,
   en een willekeurige 16-byte bevestigingssleutel *r*.
-- **Sealed sender:** `source` = nul; relais zien de afzender niet.
+- **Sealed sender:** `source` = nul; relais zien de afzender niet [S: `relayCannotReadContentOrSender`].
+- Gewijzigde kop of omgeleide bestemming → ontsleuteling faalt, geen bevestiging [S: `tamperedHeaderBreaksDecryption`, `messageForSomeoneElseCannotBeOpened`].
 - Overhead ≈ 32 (encapsulatie) + 16 (tag) + 64 (handtekening) + 32 (afzendersleutel) + 16 (*r*) ≈ 160 bytes → past ruim via BLE; voor LoRa is een compact profiel nodig.
 - **Geen forward secrecy** in deze opzet: lekt een privésleutel later, dan zijn opgeslagen oude berichten leesbaar. Verbetering (pre-keys/rotatie) na de PoC.
 
 ## 5. Onvervalsbare ontvangstbevestigingen (M3)
 De afzender plaatst *H(r)* (16 bytes) in de leesbare kop. De ontvanger kan *r* alleen kennen na ontsleutelen en stuurt *r* terug in de RECEIPT.
 Iedereen (ook een relais) kan controleren dat H(r) klopt → een relais kan veilig zijn kopie wissen, en een aanvaller kan geen valse "afgeleverd" veroorzaken.
-In M1 is dit nog niet zo: een vervalste RECEIPT met het juiste source-veld wordt geaccepteerd (gedocumenteerd in test `forgedReceiptFromNonDestinationIgnored`).
+Gebouwd: afzender én relais controleren H(r) [S: `forgedReceiptRejected`].
 
 ## 6. Replay, manipulatie, impersonatie
 | Dreiging | Maatregel | Status |
 |---|---|---|
-| Gewijzigd bericht onderweg | ID = hash over inhoud (M1) + AEAD/handtekening (M3) | M1 [S] / M3 |
+| Gewijzigd bericht onderweg | ID = hash over inhoud + AEAD met kop als AAD + handtekening | [S] |
 | Dubbel/replay van bericht | onthouden van ID's tot vervaltijd; max. TTL 7 d; tijd niet > 1 u in toekomst | [S] |
 | Replay van handshake | nonce-gebonden HMAC | [S] |
-| Vervalste afzender | handtekening binnen ciphertext + QR-geverifieerd contact | M3 |
+| Vervalste afzender | handtekening binnen ciphertext [S] ; QR-geverifieerd contact | M3 gebouwd / QR open |
 | Beschadigde fragmenten | ID-controle na herassemblage; limieten | [S] |
-| Overvolle wachtrij / spam | opslaglimiet met prioriteitsverdringing, 60/uur per afzender, 200 per sessie, max. 6 relais | [S] |
+| Overvolle wachtrij / spam | opslaglimiet met prioriteitsverdringing, 120/uur **per directe buur** (afzender is verborgen), 200 per sessie, max. 6 relais | [S] |
 
 ## 7. Contactverificatie en sleutelverlies (M3)
 - QR-code met NodeId, publieke sleutels en een vingerafdruk; scannen = "geverifieerd".
@@ -58,7 +70,8 @@ In M1 is dit nog niet zo: een vervalste RECEIPT met het juiste source-veld wordt
 
 ## 8. Opslag op het toestel
 - Nu: snapshot in de privé-opslag van de app (Android app-sandbox + bestandsversleuteling van het toestel; iOS Data Protection "tot eerste ontgrendeling").
-- M3: wachtrij versleuteld met een Keystore/Keychain-sleutel. Relaisberichten zijn dan al E2E-versleuteld.
+- Relaisberichten in de wachtrij zijn E2E-versleuteld (gebouwd). **Open:** eigen verzonden/ontvangen teksten staan leesbaar in de
+  app-opslag (beschermd door de bestandsversleuteling van het toestel). Versleutelen met een Keychain-/Keystore-sleutel volgt bij M2 (database).
 
 ## 9. Wat tussenstations zien (metadata)
 | Zichtbaar voor relais | Niet zichtbaar (M3) |
@@ -69,4 +82,4 @@ Resterende privacyrisico's: zie [THREAT_MODEL.md](THREAT_MODEL.md) — o.a. herk
 
 ## 10. Linkniveau
 BLE-verbindingen worden niet gekoppeld (*pairing*) — dat vereist gebruikersinteractie per apparaat en past niet bij korte ontmoetingen.
-Gevolg: **in M1 zijn testberichten afluisterbaar**. Na M3 is de inhoud E2E-versleuteld; optioneel kan later een Noise-sessie de metadata per link verbergen.
+Gevolg: wie Bluetooth afluistert ziet de metadata uit §9, maar sinds M3 niet de inhoud of afzender. Optioneel kan later een Noise-sessie de metadata per link verbergen.

@@ -33,6 +33,8 @@ struct DashboardView: View {
                 Section(footer: Text("Technische testversie. Alleen fictieve testberichten gebruiken.")) {
                     KV(k: "Apparaat-ID", v: mesh.nodeId).textSelection(.enabled)
                     KV(k: "App-versie", v: MeshController.appVersion)
+                    KV(k: "Sleutel-vingerafdruk", v: mesh.fingerprint).textSelection(.enabled)
+                    KV(k: "Bekende sleutels", v: "\(mesh.contacts.filter { $0.direct }.count) ontmoet · \(mesh.contacts.filter { !$0.direct }.count) via anderen")
                     KV(k: "Besturingssysteem", v: "iOS \(UIDevice.current.systemVersion) · \(UIDevice.current.model)")
                     KV(k: "Bluetooth", v: mesh.bluetoothState)
                     KV(k: "LoRa", v: "niet gekoppeld (M4)")
@@ -70,15 +72,17 @@ struct MessagesView: View {
     /// Toestellen in de buurt plus eerdere gesprekspartners (blijft beschikbaar na herstart van de app).
     private var knownIds: [String] {
         var seen = Set<String>(), out: [String] = []
-        for id in mesh.peers.compactMap({ $0.nodeId }) + mesh.outbox.map({ $0.peer }) + mesh.inbox.map({ $0.peer })
-        where id != mesh.nodeId && !id.isEmpty && seen.insert(id).inserted { out.append(id) }
+        // Alleen toestellen waarvan de sleutel bekend is: daarnaar kan versleuteld worden verstuurd.
+        let withKey = Set(mesh.contacts.map { $0.nodeId })
+        for id in mesh.peers.compactMap({ $0.nodeId }) + mesh.outbox.map({ $0.peer }) + mesh.inbox.map({ $0.peer }) + mesh.contacts.map({ $0.nodeId })
+        where withKey.contains(id) && id != mesh.nodeId && !id.isEmpty && seen.insert(id).inserted { out.append(id) }
         return out
     }
 
     var body: some View {
         NavigationView {
             Form {
-                Section(header: Text("Nieuw testbericht"), footer: Text("Transport: Bluetooth LE (LoRa vanaf M4)")) {
+                Section(header: Text("Nieuw testbericht"), footer: Text("End-to-end versleuteld: alleen de ontvanger kan het lezen; tussenstations zien inhoud en afzender niet. Kiesbaar zijn alleen toestellen waarvan de sleutel bekend is (zelf ontmoet of via een ander toestel). Transport: Bluetooth LE.")) {
                     TextField("Ontvanger (16 hextekens)", text: $dest).autocapitalization(.none).disableAutocorrection(true)
                     ForEach(knownIds.prefix(3), id: \.self) { id in
                         Button("Kies \(String(id.prefix(8)))") { dest = id }

@@ -30,3 +30,6 @@ Soort resultaat: **hardware**, informeel (nog geen volledig testprotocol).
 - Testbericht A→B na die eerste synchronisatie: **niet afgeleverd** (status "Lokaal opgeslagen", 0× overgedragen).
 - Oorzaak (analyse broncode): iOS meldt een toestel maar één keer per scan; na de eerste sessie werd nooit opnieuw verbonden.
 - Herstel in build 0.1.0 (TestFlight, 10-12-2026): bekende toestellen opnieuw verbinden, scan elke minuut herstarten. **Nog niet opnieuw getest.**
+- Hertest na update (10-12-2026): het **oude** bericht kwam aan; een **nieuw** bericht daarna niet.
+- Waarschijnlijke oorzaak: het Close-frame ging verloren bij het verbreken, de oude sessie bleef "actief" en elke volgende sessie werd als dubbel geweigerd. **Nagebootst in simulatie** (test `staleSessionDoesNotBlockNextEncounter` faalt zonder herstel, slaagt met herstel; 36/36 tests groen).
+- Herstel in volgende TestFlight-build (10-12-2026). **Nog niet op hardware getest.**

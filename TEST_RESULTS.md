@@ -23,3 +23,10 @@ Bekende beperking aangetoond door test: een bevestiging met een vervalst `source
 
 ## Hardwaremetingen (H)
 **Nog geen.** Testgroepen A–I wachten op toestellen (zie DEVELOPMENT_PLAN.md, "Wat ik van je nodig heb").
+
+## Eerste hardwaretest: 2 iPhones (10-12-2026, uitgevoerd door opdrachtgever)
+Soort resultaat: **hardware**, informeel (nog geen volledig testprotocol).
+- Ontdekking + verbinding + authenticatie iPhone↔iPhone: **gelukt** (apparaat-ID van de ander werd zichtbaar; dat kan alleen na een geslaagde handshake).
+- Testbericht A→B na die eerste synchronisatie: **niet afgeleverd** (status "Lokaal opgeslagen", 0× overgedragen).
+- Oorzaak (analyse broncode): iOS meldt een toestel maar één keer per scan; na de eerste sessie werd nooit opnieuw verbonden.
+- Herstel in build 0.1.0 (TestFlight, 10-12-2026): bekende toestellen opnieuw verbinden, scan elke minuut herstarten. **Nog niet opnieuw getest.**

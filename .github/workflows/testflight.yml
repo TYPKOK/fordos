@@ -6,7 +6,7 @@ on:
 
 jobs:
   ios-testflight:
-    runs-on: macos-26
+    runs-on: macos-15  # heeft ook Xcode 26; macos-26 had lange wachtrijen
     timeout-minutes: 60
     env:
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}

@@ -58,6 +58,12 @@ final class MeshController: NSObject, ObservableObject {
     @Published var queueItems: [MessageItem] = []
     @Published var log: [String] = []
 
+    /// Bijv. "0.1.0 (13)": zelfde notatie als TestFlight, zodat testresultaten aan een build te koppelen zijn.
+    static let appVersion: String = {
+        let i = Bundle.main.infoDictionary
+        return "\(i?["CFBundleShortVersionString"] as? String ?? "?") (\(i?["CFBundleVersion"] as? String ?? "?"))"
+    }()
+
     static let defaultNetworkKey = "FORDOS-TESTNET-2026"
 
     override init() {
@@ -71,7 +77,7 @@ final class MeshController: NSObject, ObservableObject {
             if let data = try? Data(contentsOf: snapshotURL) {
                 if let err = engine.restore(data: data) { engine.event(type: "snapshot_restore_failed", detail: err) }
             }
-            engine.event(type: "app_start", detail: "iOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
+            engine.event(type: "app_start", detail: "app \(Self.appVersion) · iOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
             engine.setOnChange { [weak self] in self?.scheduleSave(); self?.publish() }
         }
         // Restore-identifiers: iOS mag de app op de achtergrond opnieuw starten voor Bluetooth-gebeurtenissen

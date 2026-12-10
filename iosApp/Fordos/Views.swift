@@ -32,6 +32,7 @@ struct DashboardView: View {
             Form {
                 Section(footer: Text("Technische testversie. Alleen fictieve testberichten gebruiken.")) {
                     KV(k: "Apparaat-ID", v: mesh.nodeId).textSelection(.enabled)
+                    KV(k: "App-versie", v: MeshController.appVersion)
                     KV(k: "Besturingssysteem", v: "iOS \(UIDevice.current.systemVersion) · \(UIDevice.current.model)")
                     KV(k: "Bluetooth", v: mesh.bluetoothState)
                     KV(k: "LoRa", v: "niet gekoppeld (M4)")

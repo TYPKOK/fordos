@@ -150,7 +150,7 @@ class FordosRuntime(val context: Context) {
             online = isOnline(),
             counters = n.counters(),
             peers = peers.values.sortedByDescending { it.lastSeenMs },
-            outbox = n.outbox().reversed().map { MessageView(it.bundle.id.short(), it.bundle.destination.toString(), text(it.bundle), it.state.label + if (it.relays.isNotEmpty()) " (${it.relays.size} relais)" else "", exp(it.bundle), null, it.bundle.priority.name) },
+            outbox = n.outbox().reversed().map { MessageView(it.bundle.id.short(), it.bundle.destination.toString(), text(it.bundle), it.state.label + it.relays.count { r -> r != it.bundle.destination }.let { n -> if (n > 0) " ($n relais)" else "" }, exp(it.bundle), null, it.bundle.priority.name) },
             inbox = n.inbox().reversed().map { MessageView(it.bundle.id.short(), it.bundle.source.toString(), text(it.bundle), "Ontvangen", exp(it.bundle), it.hopCount, it.bundle.priority.name) },
             queue = n.queue().map { MessageView(it.id.short(), it.bundle.destination.toString(), it.origin.name, "${it.handedTo.size}× overgedragen", exp(it.bundle), it.hopCount, it.bundle.priority.name) },
             log = log.snapshot().takeLast(200).reversed().map { e -> "${SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT).format(Date(e.timeMillis))} ${e.type} ${e.fields.entries.joinToString(" ") { "${it.key}=${it.value}" }}" },

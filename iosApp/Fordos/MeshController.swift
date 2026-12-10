@@ -79,13 +79,16 @@ final class MeshController: NSObject, ObservableObject {
         central = CBCentralManager(delegate: self, queue: queue, options: [CBCentralManagerOptionRestoreIdentifierKey: "fordos-central"])
         peripheralManager = CBPeripheralManager(delegate: self, queue: queue, options: [CBPeripheralManagerOptionRestoreIdentifierKey: "fordos-peripheral"])
         queue.async { self.tick() }
+        // Testmodus blijft aan na herstart of update van de app, tot de gebruiker hem zelf stopt.
+        if defaults.bool(forKey: "running") { start() }
     }
 
     // MARK: publieke acties (vanuit UI)
 
-    func start() { queue.async { self.running = true; self.startRoles(); self.publish() } }
+    func start() { defaults.set(true, forKey: "running"); queue.async { self.running = true; self.startRoles(); self.publish() } }
 
     func stop() {
+        defaults.set(false, forKey: "running")
         queue.async {
             self.running = false
             self.central.stopScan()

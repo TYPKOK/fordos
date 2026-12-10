@@ -67,7 +67,7 @@ class FordosEngine(nodeIdHex: String?, private val networkKey: String, relayEnab
     private fun text(b: Bundle) = if (b.kind == BundleKind.RECEIPT) "[ontvangstbevestiging]" else b.payload.decodeToString()
 
     fun outbox(): List<MessageItem> = node.outbox().reversed().map {
-        MessageItem(it.bundle.id.short(), it.bundle.destination.toString(), text(it.bundle), it.state.label + if (it.relays.isNotEmpty()) " (${it.relays.size} relais)" else "", it.bundle.expiresAtSec, -1, it.bundle.priority.name)
+        MessageItem(it.bundle.id.short(), it.bundle.destination.toString(), text(it.bundle), it.state.label + it.relays.count { r -> r != it.bundle.destination }.let { n -> if (n > 0) " ($n relais)" else "" }, it.bundle.expiresAtSec, -1, it.bundle.priority.name)
     }
     fun inbox(): List<MessageItem> = node.inbox().reversed().map {
         MessageItem(it.bundle.id.short(), it.bundle.source.toString(), text(it.bundle), "Ontvangen", it.bundle.expiresAtSec, it.hopCount, it.bundle.priority.name)

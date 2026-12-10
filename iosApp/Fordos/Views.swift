@@ -66,12 +66,20 @@ struct MessagesView: View {
     @State private var ttl = "24"
     @State private var error: String?
 
+    /// Toestellen in de buurt plus eerdere gesprekspartners (blijft beschikbaar na herstart van de app).
+    private var knownIds: [String] {
+        var seen = Set<String>(), out: [String] = []
+        for id in mesh.peers.compactMap({ $0.nodeId }) + mesh.outbox.map({ $0.peer }) + mesh.inbox.map({ $0.peer })
+        where id != mesh.nodeId && !id.isEmpty && seen.insert(id).inserted { out.append(id) }
+        return out
+    }
+
     var body: some View {
         NavigationView {
             Form {
                 Section(header: Text("Nieuw testbericht"), footer: Text("Transport: Bluetooth LE (LoRa vanaf M4)")) {
                     TextField("Ontvanger (16 hextekens)", text: $dest).autocapitalization(.none).disableAutocorrection(true)
-                    ForEach(mesh.peers.compactMap { $0.nodeId }.prefix(3), id: \.self) { id in
+                    ForEach(knownIds.prefix(3), id: \.self) { id in
                         Button("Kies \(String(id.prefix(8)))") { dest = id }
                     }
                     TextField("Tekst (fictief)", text: $text)

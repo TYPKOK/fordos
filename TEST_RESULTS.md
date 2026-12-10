@@ -48,4 +48,5 @@ Soort resultaat: **software/simulatie [S]** + officiële testvectoren. **Nog nie
 - Kern-tests: **48/48 geslaagd** (JVM).
 - `CryptoVectorTest`: Bouncy Castle geeft exact de uitkomst van **RFC 9180 bijlage A.2.1** (HPKE X25519/ChaCha20-Poly1305) en **RFC 8032 TEST 1** (Ed25519).
 - `SecurityTest` (nieuw): relais ziet inhoud en afzender niet; gewijzigde kop of omgeleide bestemming wordt geweigerd; vervalste bevestiging wordt geweigerd door afzender én relais; KEYS-frame zonder bezitsbewijs wordt geweigerd; sleutels worden via een tussenstation geleerd en A→B→C werkt versleuteld; contacten overleven herstart.
-- `InteropVectorTest` + `scripts/crypto-interop.swift`: een echt FORDOS-bericht van Bouncy Castle wordt in CI (macOS) met **Apple CryptoKit** geopend en gecontroleerd. Resultaat: zie CI-run.
+- `InteropVectorTest` + `scripts/crypto-interop.swift`: een echt FORDOS-bericht van Bouncy Castle is in CI (macOS, 10-12-2026) met **Apple CryptoKit** geopend en gecontroleerd: **12/12 controles OK** (RFC 9180, RFC 8032, ontsleutelen, beide handtekeningen, H(r), afzender-ID, gewijzigde kop geweigerd).
+- iOS-app met M3 compileert en is als **build 15** naar TestFlight geüpload. Nog niet op een iPhone getest.

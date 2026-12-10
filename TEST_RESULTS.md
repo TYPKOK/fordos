@@ -38,3 +38,7 @@ Soort resultaat: **hardware**, informeel (nog geen volledig testprotocol).
   - Oorzaak van de vertraging: veel sessies waarin A (central) een HELLO stuurde en **geen antwoord** kreeg (41 bytes uit, 0 in), of direct PROTOCOL_ERROR. B kreeg bij een nieuwe verbinding over dezelfde Bluetooth-verbinding geen nieuwe aanmelding van iOS; de HELLO kwam bij de oude (afgesloten of al gesynchroniseerde) sessie terecht.
   - Daarnaast botsten gelijktijdige verbindingen in beide richtingen vaak (DUPLICATE_SESSION).
   - Herstel (build 11): peripheral start een verse sessie bij een nieuwe HELLO (`PeerLink.needsNewSession`, ook op Android), en het toestel met de hoogste ID wacht langer met opnieuw verbinden. 37/37 tests groen. **Nog niet op hardware getest.**
+- **Vierde test (10-12-2026, build 13, iOS 27.2): versturen én ontvangen werkt in beide richtingen (A→B en B→A)** volgens opdrachtgever. Eerder logboek A: aflevering + bevestiging in 2,7 s. Informeel; de herhaalde meting (30× per richting, deel 19) staat nog open.
+
+### Status Testgroep A (iOS↔iOS direct)
+Werkend aangetoond op hardware (2 × iPhone, iOS 27.2, beide apps op de voorgrond). Nog te meten: herhaalbaarheid, tijden, achtergrond. Vervolg: docs/TESTRONDE_1.md.
